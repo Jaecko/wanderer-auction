@@ -587,6 +587,15 @@ function DrawLevels()
 			row:Fill(nil)
 		end
 	end
+	-- (sold by others under the merchant's own price, not watched yet: the good deals offered)
+	local cheap = false
+	if entry and levels and ns.Deals and not ns.Deals()[entry.id] then
+		local vendor = Vendor(entry)
+		for _, level in ipairs(levels) do
+			if not level.mine and level.price < vendor then cheap = true end
+		end
+	end
+	detail.toDeals:SetShown(cheap)
 	levelsList.empty:SetText(not entry and "" or not levels and L.SEARCHING or entry.silent and L.WHY_SILENT or L.NOBODY)
 	levelsList.empty:SetShown(#levelRows == 0)
 end
@@ -782,9 +791,16 @@ local function Build(page)
 	detail.levelsHint:SetJustifyH("LEFT")
 	detail.levelsHint:SetText(L.LEVELS_HINT)
 	detail.levelsHint:Hide()
+	-- Others sell it under what a merchant gives: kept among the good deals, to come back and buy (Deals.lua).
+	detail.toDeals = Skin.SmallButton(page, L.DEAL_WATCH, function()
+		if selected and ns.AddDeal then ns.AddDeal(selected.id, selected.commodity, selected.key) end
+		DrawLevels()
+	end, L.DEAL_WATCH_DESC)
+	detail.toDeals:SetPoint("TOPLEFT", detail.levelsHint, "BOTTOMLEFT", -6, -6)
+	detail.toDeals:Hide()
 	function page:Fit(height)
 		list:Fit(height - STRIP - 8)
-		levelsList:Fit(height - STRIP - 22 - 60)
+		levelsList:Fit(height - STRIP - 22 - 90)
 	end
 	-- The status strip.
 	local stripRule = Skin.Rule(page, false, 0.1)

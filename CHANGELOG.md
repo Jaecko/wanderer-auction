@@ -1,6 +1,8 @@
 # Wanderer Auction 1.3.13
 
 ### Added
+- Good deals tab: the items you watch (added from Sell when grey lines show, or from Buy), searched one after the other, with what sells under a merchant's price, its cost and the gain. Buy all checks the game's final price first and buys nothing if it moved. At a merchant, one button sells back what was bought that way, and nothing else.
+- Getting started: a short guide to the two ways of making gold at the auction house, and their risks.
 - Selling: how many others sell at the cheapest price, next to the usual price.
 
 ### Changed

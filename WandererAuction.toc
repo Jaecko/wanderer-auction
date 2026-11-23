@@ -32,6 +32,7 @@ Follow.lua
 Shopping.lua
 ShoppingList.lua
 ShoppingCard.lua
+Deals.lua
 Crafting.lua
 Merchant.lua
 Banker.lua

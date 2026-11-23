@@ -516,6 +516,10 @@ local function ResultCard(owner, entry, atCursor)
 			DrawResults()
 		end },
 		{ text = L.TO_SHOPPING, glyph = "plus", onClick = function() ns.AskShopping(entry.id) end },
+		-- (a merchant buys it: kept among the good deals, to come back when it sells under his price)
+		ns.DealVendor and ns.DealVendor(entry.id) > 0 and { text = L.DEAL_WATCH, glyph = "plus", onClick = function()
+			ns.AddDeal(entry.id, entry.commodity, entry.key)
+		end } or nil,
 	} })
 end
 
