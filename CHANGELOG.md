@@ -2,10 +2,12 @@
 
 ### Added
 - Good deals tab: the items you watch (added from Sell when grey lines show, or from Buy), searched one after the other, with what sells under a merchant's price, its cost and the gain. Buy all checks the game's final price first and buys nothing if it moved. At a merchant, one button sells back what was bought that way, and nothing else.
+- An item joins the good deals from the tab itself (dropped from your bags on its box, or Shift+clicked), from Sell (a button under the prices whenever a merchant buys it, gold when others sell under his price) or from Buy (a button under the market panel).
 - Getting started: a short guide to the two ways of making gold at the auction house, and their risks.
 - Selling: how many others sell at the cheapest price, next to the usual price.
 
 ### Changed
+- A Shift+click while the shopping list or the good deals are shown no longer jumps to Buy.
 - The advised price no longer follows a cheapest price held by one or two sellers alone when enough prices stand above (often a lure to make you sell lower): the next price instead.
 
 # Wanderer Auction 1.3.11

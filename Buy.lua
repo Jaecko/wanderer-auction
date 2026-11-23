@@ -544,6 +544,8 @@ function Choose(entry, mouse)
 		detail.usual.value:SetText(usual and U.Coins(usual) or Skin.Colorize(L.NEVER_SEEN, "muted"))
 		detail.seen.value:SetText(age and (ns.Fresh(entry.id) .. ns.Age(age)) or "")
 		detail.merchant.value:SetText(vendor > 0 and U.Coins(vendor) or L.NO_MERCHANT)
+		-- (a merchant buys it: one click to keep it among the good deals)
+		if buttons.deals then buttons.deals:SetShown(vendor > 0 and ns.Deals and not ns.Deals()[entry.id] or false) end
 		Skin.Waiting(detail.sub, L.SEARCHING)
 		detail.commodity:SetShown(entry.commodity)
 		detail.item:SetShown(not entry.commodity)
@@ -906,6 +908,11 @@ local function Build(page)
 	detail.usual:SetPoint("RIGHT", aside, "RIGHT", -14, 0)
 	detail.seen = Skin.SummaryLine(aside, detail.usual, L.SEEN)
 	detail.merchant = Skin.SummaryLine(aside, detail.seen, L.MERCHANT_LINE)
+	buttons.deals = Skin.SmallButton(frame, L.DEAL_WATCH, function(self)
+		if chosen and ns.AddDeal and ns.AddDeal(chosen.id, chosen.commodity, chosen.key) then self:Hide() end
+	end, L.DEAL_WATCH_DESC_BUY)
+	buttons.deals:SetPoint("TOPRIGHT", aside, "BOTTOMRIGHT", 0, -8)
+	buttons.deals:Hide()
 	-- The buttons, at the bottom: to your shopping list, a bid (an item), the purchase.
 	buttons.buy = Skin.Button(main, L.BUY, Buy, "main", 130)
 	buttons.buy:SetPoint("BOTTOMRIGHT")
@@ -1115,6 +1122,9 @@ end
 local function ShiftSearch(link, fromBox)
 	if type(link) ~= "string" or U.IsSecret(link) or not link:find("item:", 1, true) then return end
 	if not (ns.IsShown() and ns.AtAuction()) then return end
+	-- (the shopping list and the good deals take a Shift+clicked item for themselves: no search then)
+	local page = ns.CurrentPage()
+	if not fromBox and (page == "shopping" or page == "deals") then return end
 	if not fromBox and (Writing() or not (IsShiftKeyDown and IsShiftKeyDown())) then return end
 	local name = U.LinkName(link)
 	if not name then return end

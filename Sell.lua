@@ -587,15 +587,18 @@ function DrawLevels()
 			row:Fill(nil)
 		end
 	end
-	-- (sold by others under the merchant's own price, not watched yet: the good deals offered)
-	local cheap = false
-	if entry and levels and ns.Deals and not ns.Deals()[entry.id] then
+	-- (a merchant buys it and it is not watched yet: the good deals offered, the button gold when others sell it
+	-- under his price right now)
+	local cheap, offered = false, false
+	if entry and ns.Deals and not ns.Deals()[entry.id] and Vendor(entry) > 0 then
+		offered = true
 		local vendor = Vendor(entry)
-		for _, level in ipairs(levels) do
+		for _, level in ipairs(levels or {}) do
 			if not level.mine and level.price < vendor then cheap = true end
 		end
 	end
-	detail.toDeals:SetShown(cheap)
+	detail.toDeals:SetShown(offered)
+	detail.toDeals:SetLabel(cheap and Skin.Colorize(L.DEAL_WATCH, "gold") or L.DEAL_WATCH)
 	levelsList.empty:SetText(not entry and "" or not levels and L.SEARCHING or entry.silent and L.WHY_SILENT or L.NOBODY)
 	levelsList.empty:SetShown(#levelRows == 0)
 end

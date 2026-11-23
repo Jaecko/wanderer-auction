@@ -20,6 +20,7 @@ local AH = ns.AH
 
 local COMMODITY = Enum and Enum.ItemCommodityStatus and Enum.ItemCommodityStatus.Commodity or 2
 local LIST_WIDTH = 600
+local DROP_HEIGHT = 40 -- the box an item is dropped on
 local LOOK_WAIT = 5 -- seconds without an answer before the next item
 
 -- Kept for this character -----------------------------------------------------------------------------------
@@ -469,6 +470,32 @@ local function Build(page)
 	guide:SetHeight(32)
 	guide:SetPoint("RIGHT", search, "LEFT", -8, 0)
 	guide:HookScript("OnHide", function(self) Skin.HideHelp(self) end)
+	-- Adding one: an item of your bags dropped on this box (or on the list), or Shift+clicked anywhere while the
+	-- page is shown.
+	local drop = Skin.Panel(page)
+	drop:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -44)
+	drop:SetSize(LIST_WIDTH, DROP_HEIGHT)
+	drop:EnableMouse(true)
+	local plus = Skin.Glyph(drop, "plus", 16)
+	plus:SetPoint("LEFT", drop, "LEFT", 14, 0)
+	local dropWords = Skin.Text(drop, "GameTooltipTextSmall", "soft")
+	dropWords:SetPoint("LEFT", plus, "RIGHT", 10, 0)
+	dropWords:SetPoint("RIGHT", drop, "RIGHT", -14, 0)
+	dropWords:SetJustifyH("LEFT")
+	dropWords:SetText(L.DEALS_DROP)
+	local function Take()
+		if ns.CurrentPage() ~= "deals" or InCombatLockdown() then return end
+		local kind, id = GetCursorInfo()
+		if kind ~= "item" or not id then return end
+		local cursor = rawget(_G, "C_Cursor")
+		local location = cursor and cursor.GetCursorItem and Safe(cursor.GetCursorItem)
+		local key = location and Safe(AH.GetItemKeyFromItem, location)
+		local status = Clean(Safe(AH.GetItemCommodityStatus, id))
+		ClearCursor()
+		ns.AddDeal(id, status and status == COMMODITY or nil, key)
+	end
+	drop:SetScript("OnReceiveDrag", Take)
+	drop:SetScript("OnMouseUp", Take)
 	list = Skin.Table(page, {
 		nameTitle = L.COL_ITEM, width = LIST_WIDTH, rows = 14, onClick = Choose, onDraw = Draw,
 		columns = {
@@ -477,8 +504,11 @@ local function Build(page)
 			{ key = "merchant", title = L.COL_MERCHANT, width = 80 },
 		},
 	})
-	list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -44)
+	list:SetPoint("TOPLEFT", drop, "BOTTOMLEFT", 0, -10)
 	list.empty:SetText(L.DEALS_EMPTY)
+	for _, row in ipairs(list.rows) do row:HookScript("OnReceiveDrag", Take) end
+	list:EnableMouse(true)
+	list:HookScript("OnReceiveDrag", Take)
 	-- On the right: the item chosen.
 	local frame = Skin.Panel(page)
 	frame:SetPoint("TOPLEFT", list, "TOPRIGHT", ns.GAP, 0)
@@ -527,7 +557,7 @@ local function Build(page)
 	local remove = Skin.Button(inner, L.DEAL_REMOVE, function() if chosen then ns.RemoveDeal(chosen) end end, nil, 110)
 	remove:SetHeight(36)
 	remove:SetPoint("BOTTOMLEFT")
-	function page:Fit(height) list:Fit(height - 44) end
+	function page:Fit(height) list:Fit(height - 44 - DROP_HEIGHT - 10) end
 	DrawDetail()
 end
 
@@ -578,6 +608,22 @@ function ns.RefreshDeals()
 end
 
 ns.Listen("GET_ITEM_INFO_RECEIVED", function() if Visible() then Gather(); Draw() end end)
+
+-- A Shift+click on an item (your bags, a link) while this page is shown: added.
+ns.AtStart(function()
+	if not (hooksecurefunc and ChatEdit_InsertLink) then return end
+	hooksecurefunc("ChatEdit_InsertLink", function(link)
+		if not (ns.On() and Visible()) or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()) then return end
+		local id = U.ItemID(link)
+		if not id then return end
+		local status = Clean(Safe(AH.GetItemCommodityStatus, id))
+		ns.AddDeal(id, status and status == COMMODITY or nil)
+		-- (the game opens its stack splitter on the same shift-click: put away, it was for the list)
+		C_Timer.After(0, function()
+			if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end
+		end)
+	end)
+end)
 
 -- At a merchant: what was bought to be sold back, in one click ---------------------------------------------------
 
