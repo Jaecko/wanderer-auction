@@ -169,10 +169,12 @@ local function ReadFrom(start)
 	C_Timer.After(0.01, function() ReadFrom(scan.read) end)
 end
 
--- The game's answer, ours or one another addon asked (Auctionator's full scan): read all the same.
+-- The game's answer. It is sent again and again while the game loads the items of a look: only the first one
+-- counts. Ours (a click): read. One another addon asked (Auctionator's full scan): read once, only while nothing
+-- was read yet, and never on our clock (the quarter of an hour counts from our own looks).
 local function Answered()
 	if scan.state == "reading" or scan.state == "loading" then return end
-	if scan.state ~= "asking" then ns.DB().gearScanAt = time() end
+	if scan.state ~= "asking" and (scan.at or scan.state == "done") then return end
 	scan.total = Clean(Safe(AH.GetNumReplicateItems)) or 0
 	scan.state, scan.read, scan.byLink, scan.pending = "reading", 0, {}, {}
 	ReadFrom(0)
