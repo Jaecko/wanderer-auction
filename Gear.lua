@@ -25,6 +25,7 @@ local ARMOR_CLASS, WEAPON_CLASS = 4, 2
 local CARD_W, CARD_H, CARD_GAP = 196, 42, 6 -- a place of the sheet
 local DOLL_W = 640 -- the sheet's width (two columns, the model between them)
 local OTHERS_MOST = 6 -- other choices listed for a place
+local VALUE_FLOOR = 0.5 -- the best value: only among pieces bringing at least this share of the biggest gain
 
 local PLACE = { INVTYPE_ROBE = "INVTYPE_CHEST", INVTYPE_RANGEDRIGHT = "INVTYPE_RANGED" }
 
@@ -62,6 +63,8 @@ local function Prefs()
 	if prefs.afford == nil then prefs.afford = true end
 	prefs.cap = tonumber(prefs.cap) or 0
 	if prefs.weapons ~= "one" and prefs.weapons ~= "two" then prefs.weapons = "both" end
+	-- (what each place shows: the best value for the gold, as levelling wants it, or the biggest gain)
+	if prefs.mode ~= "gain" then prefs.mode = "value" end
 	return prefs
 end
 
@@ -319,6 +322,18 @@ local function Picks()
 		local entry = { place = place, others = buyable }
 		local chosen = overrides[place.key]
 		local pick = buyable[1]
+		-- The best value: among the pieces bringing at least half the biggest gain here (never a tiny gain for a
+		-- copper), the most gain for the gold.
+		if pick and prefs.mode == "value" then
+			local floor = pick.gain * VALUE_FLOOR
+			for _, piece in ipairs(buyable) do
+				if piece.gain >= floor then
+					local mine, best = piece.gain / math.max(piece.buyout, 1), pick.gain / math.max(pick.buyout, 1)
+					if mine > best or (mine == best and piece.score > pick.score) then pick = piece end
+				end
+			end
+		end
+		entry.value = prefs.mode == "value" and pick or nil
 		for _, piece in ipairs(buyable) do if piece.link == chosen then pick = piece end end
 		if pick and (inBags[pick.kind] or 0) >= pick.gain then
 			entry.state, entry.note = "bags", L.GEAR_IN_BAGS
@@ -571,6 +586,7 @@ function Draw()
 	detail.scan:SetEnabled(not busy and ns.AtAuction())
 	if detail.spec then detail.spec:Refresh() end
 	if detail.weapons then detail.weapons:Refresh() end
+	if detail.mode then detail.mode:Refresh() end
 	DrawDetail()
 end
 ns.GearDraw = function() if Draw then Draw() end end
@@ -666,6 +682,16 @@ local function Build(built)
 		Draw()
 	end, nil, 130, 200, L.GEAR_WEAPONS_DESC)
 	detail.weapons:SetPoint("LEFT", weaponsCaps, "RIGHT", 8, 0)
+	local modeCaps = Skin.Caps(page, L.GEAR_MODE)
+	modeCaps:SetPoint("LEFT", detail.weapons, "RIGHT", 16, 0)
+	detail.mode = Skin.Dropdown(page, function()
+		return { { id = "value", label = L.GEAR_MODE_VALUE }, { id = "gain", label = L.GEAR_MODE_GAIN } }
+	end, function() return Prefs().mode end, function(id)
+		Prefs().mode = id
+		overrides = {}
+		Draw()
+	end, nil, 150, 200, L.GEAR_MODE_DESC)
+	detail.mode:SetPoint("LEFT", modeCaps, "RIGHT", 8, 0)
 	detail.scan = Skin.Button(page, L.GEAR_SCAN, Scan, "main", 140)
 	detail.scan:SetHeight(32)
 	detail.scan:SetPoint("TOPRIGHT")

@@ -374,4 +374,8 @@ ns.LOCALES.zhTW = {
 		GEAR_NEXT = "%d 分鐘後可再看",
 		GEAR_TOTAL = "全部 %d 件：%s",
 		GEAR_LOADING_COUNT = "正在等待遊戲的 %d 件物品...",
+		GEAR_MODE = "挑選",
+		GEAR_MODE_VALUE = "最高性價比",
+		GEAR_MODE_GAIN = "最大提升",
+		GEAR_MODE_DESC = "最高性價比：在提升至少達到該部位最大提升一半的裝備中，選每金幣提升最多的（升級時常換裝，適合）。最大提升：上限內你能買到的最強裝備，不論價格。",
 }

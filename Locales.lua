@@ -377,6 +377,10 @@ local LOCALES = {
 		GEAR_NEXT = "next look in %d min",
 		GEAR_TOTAL = "All %d pieces: %s",
 		GEAR_LOADING_COUNT = "Waiting for %d items from the game...",
+		GEAR_MODE = "Pick",
+		GEAR_MODE_VALUE = "Best value",
+		GEAR_MODE_GAIN = "Biggest gain",
+		GEAR_MODE_DESC = "Best value: among the pieces bringing at least half the biggest gain of a place, the most gain for the gold (what levelling wants: you change pieces often). Biggest gain: the strongest piece you can buy, whatever it costs under your ceiling.",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

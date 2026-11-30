@@ -374,4 +374,8 @@ ns.LOCALES.zhCN = {
 		GEAR_NEXT = "%d 分钟后可再看",
 		GEAR_TOTAL = "全部 %d 件：%s",
 		GEAR_LOADING_COUNT = "正在等待游戏的 %d 件物品...",
+		GEAR_MODE = "挑选",
+		GEAR_MODE_VALUE = "最高性价比",
+		GEAR_MODE_GAIN = "最大提升",
+		GEAR_MODE_DESC = "最高性价比：在提升至少达到该部位最大提升一半的装备中，选每金币提升最多的（升级时常换装，适合）。最大提升：上限内你能买到的最强装备，不论价格。",
 }

@@ -374,4 +374,8 @@ ns.LOCALES.koKR = {
 		GEAR_NEXT = "%d분 뒤 다시 볼 수 있음",
 		GEAR_TOTAL = "장비 %d개 모두: %s",
 		GEAR_LOADING_COUNT = "게임에서 아이템 %d개를 기다리는 중...",
+		GEAR_MODE = "선택",
+		GEAR_MODE_VALUE = "최고 가성비",
+		GEAR_MODE_GAIN = "최대 향상",
+		GEAR_MODE_DESC = "최고 가성비: 부위의 최대 향상의 절반 이상을 주는 장비 중 골드당 향상이 가장 큰 것(레벨업 중에는 장비를 자주 바꾸므로 적합). 최대 향상: 한도 안에서 가격과 상관없이 살 수 있는 가장 강한 장비.",
 }

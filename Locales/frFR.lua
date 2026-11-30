@@ -374,4 +374,8 @@ ns.LOCALES.frFR = {
 		GEAR_NEXT = "prochain coup d'œil dans %d min",
 		GEAR_TOTAL = "Les %d pièces : %s",
 		GEAR_LOADING_COUNT = "Attente de %d objets du jeu...",
+		GEAR_MODE = "Choisir",
+		GEAR_MODE_VALUE = "Meilleur rapport",
+		GEAR_MODE_GAIN = "Plus gros gain",
+		GEAR_MODE_DESC = "Meilleur rapport : parmi les pièces qui apportent au moins la moitié du plus gros gain d'un emplacement, le plus de gain pour l'or (ce qu'il faut en montée de niveau : on change souvent de pièces). Plus gros gain : la pièce la plus forte que vous pouvez acheter, quel que soit son prix sous votre plafond.",
 }

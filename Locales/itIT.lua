@@ -374,4 +374,8 @@ ns.LOCALES.itIT = {
 		GEAR_NEXT = "prossima occhiata tra %d min",
 		GEAR_TOTAL = "Tutti i %d pezzi: %s",
 		GEAR_LOADING_COUNT = "In attesa di %d oggetti dal gioco...",
+		GEAR_MODE = "Scegli",
+		GEAR_MODE_VALUE = "Miglior rapporto",
+		GEAR_MODE_GAIN = "Guadagno più grande",
+		GEAR_MODE_DESC = "Miglior rapporto: tra i pezzi che portano almeno metà del guadagno più grande di una posizione, il più guadagno per l'oro (giusto durante il livellamento: si cambia spesso). Guadagno più grande: il pezzo più forte che puoi comprare, qualunque sia il prezzo sotto il tuo limite.",
 }

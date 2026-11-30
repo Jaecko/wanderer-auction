@@ -374,4 +374,8 @@ ns.LOCALES.ptBR = {
 		GEAR_NEXT = "próxima olhada em %d min",
 		GEAR_TOTAL = "As %d peças: %s",
 		GEAR_LOADING_COUNT = "Aguardando %d itens do jogo...",
+		GEAR_MODE = "Escolher",
+		GEAR_MODE_VALUE = "Melhor custo-benefício",
+		GEAR_MODE_GAIN = "Maior ganho",
+		GEAR_MODE_DESC = "Melhor custo-benefício: entre as peças que trazem pelo menos metade do maior ganho de um espaço, o maior ganho pelo ouro (o certo ao subir de nível: troca-se muito). Maior ganho: a peça mais forte que você pode comprar, custe o que custar abaixo do seu limite.",
 }

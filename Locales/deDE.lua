@@ -374,4 +374,8 @@ ns.LOCALES.deDE = {
 		GEAR_NEXT = "nächster Blick in %d Min",
 		GEAR_TOTAL = "Alle %d Teile: %s",
 		GEAR_LOADING_COUNT = "Warte auf %d Gegenstände des Spiels...",
+		GEAR_MODE = "Wählen",
+		GEAR_MODE_VALUE = "Bestes Verhältnis",
+		GEAR_MODE_GAIN = "Größter Gewinn",
+		GEAR_MODE_DESC = "Bestes Verhältnis: unter den Teilen, die mindestens die Hälfte des größten Gewinns eines Platzes bringen, der meiste Gewinn fürs Gold (beim Leveln richtig: man wechselt oft). Größter Gewinn: das stärkste Teil, das du kaufen kannst, egal was es unter deiner Grenze kostet.",
 }

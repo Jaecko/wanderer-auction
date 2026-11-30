@@ -374,4 +374,8 @@ ns.LOCALES.esES = {
 		GEAR_NEXT = "próximo vistazo en %d min",
 		GEAR_TOTAL = "Las %d piezas: %s",
 		GEAR_LOADING_COUNT = "Esperando %d objetos del juego...",
+		GEAR_MODE = "Elegir",
+		GEAR_MODE_VALUE = "Mejor relación",
+		GEAR_MODE_GAIN = "Mayor ganancia",
+		GEAR_MODE_DESC = "Mejor relación: entre las piezas que aportan al menos la mitad de la mayor ganancia de un espacio, la mayor ganancia por el oro (lo adecuado al subir de nivel: se cambia a menudo). Mayor ganancia: la pieza más fuerte que puedes comprar, cueste lo que cueste bajo tu límite.",
 }
