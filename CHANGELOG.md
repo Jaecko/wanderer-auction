@@ -1,3 +1,8 @@
+# Wanderer Auction 1.3.14
+
+### Added
+- Gear tab: one look at the whole auction house (the game allows it every 15 minutes), then the gear better than yours for what you play, by place, the best first. What you play is Wanderer's own choice (the same as its tooltips and bag arrows), chosen at the top; another choice weighs the list again at once. In each place the best gain and the best value; the price and what it costs in the end. Filters: what I can pay, for later levels. Buy checks the price first and asks.
+
 # Wanderer Auction 1.3.13
 
 ### New
