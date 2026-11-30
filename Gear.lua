@@ -244,7 +244,8 @@ function Judge()
 			local name, quality, level, icon, sell = ItemFacts(piece.link)
 			judged[#judged + 1] = { link = piece.link, id = piece.id, kind = GearKind(piece.link) or GearKind(piece.id), gain = gain,
 				buyout = piece.buyout, net = math.max(0, piece.buyout - (sell or 0)), level = level or 1, offers = piece.offers,
-				name = name or "?", quality = quality or 1, icon = icon }
+				name = name or "?", quality = quality or 1, icon = icon,
+				score = W.UpgradeScore and W.UpgradeScore(piece.link) or 0 }
 		end
 	end
 	if scan.at and ns.GearSave then ns.GearSave() end
@@ -292,9 +293,13 @@ local function Picks()
 		for _, piece in ipairs(judged) do
 			if Goes(piece.kind, place, prefs, dual) then list[#list + 1] = piece end
 		end
+		-- (the biggest gain; between two of the same gain, a place left empty above all, the piece worth more on its
+		-- own, then the cheaper; at last a fixed order: the same choice each time the page is shown)
 		table.sort(list, function(a, b)
 			if a.gain ~= b.gain then return a.gain > b.gain end
-			return a.buyout < b.buyout
+			if a.score ~= b.score then return a.score > b.score end
+			if a.buyout ~= b.buyout then return a.buyout < b.buyout end
+			return a.link < b.link
 		end)
 		local twin = TWIN[place.key] and taken[TWIN[place.key]]
 		local buyable, over, later = {}, nil, nil
