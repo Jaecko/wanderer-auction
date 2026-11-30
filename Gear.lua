@@ -626,7 +626,8 @@ local function Build(built)
 	end, L.GEAR_AFFORD_DESC)
 	afford:SetPoint("LEFT", detail.cap, "RIGHT", 16, 0)
 	-- The sheet: two columns of places, your character between them, the hands below.
-	local doll = Skin.Panel(page)
+	-- (no ground of its own: the game wipes what is drawn under a model, its frame would show as a box)
+	local doll = CreateFrame("Frame", nil, page)
 	doll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -86)
 	doll:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
 	doll:SetWidth(DOLL_W)
@@ -634,6 +635,9 @@ local function Build(built)
 	if ok and made then
 		model = made
 		model:SetFrameLevel(doll:GetFrameLevel() + 1)
+		-- (another window in front over the auction house: your character put away meanwhile)
+		local share = rawget(Skin, "ShareModel")
+		if share then share(model, page:GetParent()) end
 		model:SetPoint("TOPLEFT", doll, "TOPLEFT", CARD_W + 20, -10)
 		model:SetPoint("BOTTOMRIGHT", doll, "BOTTOMRIGHT", -(CARD_W + 20), CARD_H + 24)
 	end
