@@ -115,10 +115,10 @@ end
 local KEPT_FOR = 24 * 3600
 local function Save()
 	local list = {}
-	for link, piece in pairs(scan.byLink) do
-		if not W.CanWear or W.CanWear(link) ~= false then
-			list[#list + 1] = link .. "	" .. piece.id .. "	" .. piece.buyout .. "	" .. piece.offers
-		end
+	-- (only what is better for you as you play now: a few hundred lines, not the whole auction house; weighed
+	-- again for another way of play, the pieces still in memory count too)
+	for _, piece in ipairs(ns.GearJudged and ns.GearJudged() or {}) do
+		list[#list + 1] = piece.link .. "	" .. piece.id .. "	" .. piece.buyout .. "	" .. piece.offers
 	end
 	ns.Mine().gearScan = { at = scan.at, partial = scan.partial, list = list }
 end
@@ -138,6 +138,7 @@ local function Restore()
 	scan.at, scan.partial, scan.state = kept.at, kept.partial, "done"
 end
 ns.GearRestore = Restore -- (tests)
+ns.GearSave = Save
 
 local function Finish(partial)
 	-- (the items the game did not know yet: read again once loaded, the others left out)
@@ -147,8 +148,8 @@ local function Finish(partial)
 		if Clean(select(18, Safe(AH.GetReplicateItemInfo, index))) then Take(index) end
 	end
 	scan.state, scan.at, scan.partial = "done", time(), partial and math.floor(scan.read / math.max(scan.total, 1) * 100) or nil
-	Save()
 	Judge()
+	Save()
 end
 
 -- The items the game did not know yet: those it knows now taken, the others asked again, a little at a time, until
@@ -193,6 +194,7 @@ end
 -- counts. Ours (a click): read. One another addon asked (Auctionator's full scan): read once, only while nothing
 -- was read yet, and never on our clock (the quarter of an hour counts from our own looks).
 local function Answered()
+	scan.answers = (scan.answers or 0) + 1
 	if scan.state == "reading" or scan.state == "loading" then return end
 	if scan.state ~= "asking" and (scan.at or scan.state == "done") then return end
 	scan.total = Clean(Safe(AH.GetNumReplicateItems)) or 0
@@ -208,7 +210,7 @@ local function Scan()
 	-- (Shift held: tried all the same; the game itself says no by not answering, said after a minute)
 	if wait > 0 and not (IsShiftKeyDown and IsShiftKeyDown()) then return W.Print(L.GEAR_TOO_SOON:format(math.ceil(wait / 60))) end
 	ns.DB().gearScanAt = time()
-	scan.state = "asking"
+	scan.state, scan.askedAt = "asking", time()
 	Safe(AH.ReplicateItems)
 	-- (no answer: let go, the button back)
 	C_Timer.After(60, function()
@@ -245,6 +247,7 @@ function Judge()
 				name = name or "?", quality = quality or 1, icon = icon }
 		end
 	end
+	if scan.at and ns.GearSave then ns.GearSave() end
 	-- What your bags already hold, worth as much (never suggested to buy what you own better).
 	inBags = {}
 	if U.EachBagItem and W.UpgradeGain then
@@ -258,6 +261,7 @@ function Judge()
 	if Draw then Draw() end
 end
 ns.GearJudge = function() Judge() return judged end -- (tests)
+ns.GearJudged = function() return judged end
 
 local function Goes(kind, place, prefs, dual)
 	local fits = false
@@ -864,6 +868,9 @@ function ns.GearReport()
 		scan.read or 0, scan.total or 0, #scan.pending, kept, better, #judged, shown))
 	W.Print(("gear: afford %s, cap %d, weapons %s, money %d, compare %s, choice %s"):format(tostring(prefs.afford), prefs.cap,
 		prefs.weapons, Clean(Safe(GetMoney)) or 0, tostring(W.UpgradeGain ~= nil), tostring(W.PlayChoice and W.PlayChoice())))
+	local saved = ns.Mine().gearScan
+	W.Print(("gear: asked %s ago, answers %d, saved %s"):format(scan.askedAt and (time() - scan.askedAt) .. " s" or "never",
+		scan.answers or 0, type(saved) == "table" and type(saved.list) == "table" and (#saved.list .. " pieces") or "none"))
 	if sample then
 		local stats = U.ItemStats(sample)
 		local count = 0
