@@ -376,5 +376,5 @@ ns.LOCALES.deDE = {
 		GEAR_MODE_GAIN = "Größter Gewinn",
 		GEAR_MODE_DESC = "Bestes Verhältnis: unter den Teilen, die mindestens die Hälfte des größten Gewinns eines Platzes bringen, der meiste Gewinn fürs Gold (beim Leveln richtig: man wechselt oft). Größter Gewinn: das stärkste Teil, das du kaufen kannst, egal was es unter deiner Grenze kostet.",
 		GEAR_BUY_IN_GAME = "Im Spielfenster kaufen",
-		GEAR_OPENED = "%s im Auktionshausfenster des Spiels geöffnet: kaufe es dort mit seinem Knopf. Der Link „Wanderer-Fenster“ bringt dich zurück.",
+		GEAR_OPENED = "Umschalt+Klick auf %s hier im Chat: Das Spiel sucht es in seinem eigenen Fenster, kaufe es dort mit seinem Knopf. Der Knopf Wanderer Auction neben diesem Fenster bringt dich zurück.",
 }

@@ -376,5 +376,5 @@ ns.LOCALES.itIT = {
 		GEAR_MODE_GAIN = "Guadagno più grande",
 		GEAR_MODE_DESC = "Miglior rapporto: tra i pezzi che portano almeno metà del guadagno più grande di una posizione, il più guadagno per l'oro (giusto durante il livellamento: si cambia spesso). Guadagno più grande: il pezzo più forte che puoi comprare, qualunque sia il prezzo sotto il tuo limite.",
 		GEAR_BUY_IN_GAME = "Compra nella finestra del gioco",
-		GEAR_OPENED = "%s aperto nella finestra della casa d'aste del gioco: compralo lì col suo pulsante. Il link «Finestra di Wanderer» ti riporta indietro.",
+		GEAR_OPENED = "Maiusc+clic su %s qui nella chat: il gioco lo cerca nella sua finestra, compralo lì col suo pulsante. Il pulsante Wanderer Auction accanto a quella finestra ti riporta indietro.",
 }

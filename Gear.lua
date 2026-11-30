@@ -372,31 +372,13 @@ local function Same(a, b)
 end
 ns.GearSame = Same -- (tests)
 
--- WoW Forever lets no addon buy at the auction house (the game blocks it): the piece is opened in the game's own
--- auction house window, on its very key (its item level and suffix, "of the Bear"), where you buy it with the
--- game's button. Bought there, it leaves the sheet; Wanderer's window comes back with its link.
-local function KeyOf(piece)
-	local parts = {}
-	for value in ((piece.link:match("item:([%-%d:]+)") or "") .. ":"):gmatch("([^:]*):") do parts[#parts + 1] = value end
-	local suffix = tonumber(parts[7] or "") or 0
-	local level = Clean(Safe(C_Item and C_Item.GetDetailedItemLevelInfo or rawget(_G, "GetDetailedItemLevelInfo"), piece.link))
-		or Clean(select(4, Safe(C_Item and C_Item.GetItemInfo or GetItemInfo, piece.link))) or 0
-	return Safe(AH.MakeItemKey, piece.id, level, suffix) or Safe(AH.MakeItemKey, piece.id)
-end
-ns.GearKeyOf = KeyOf -- (tests)
-
+-- WoW Forever lets no addon buy at the auction house, nor touch the game's window before you buy there (the game
+-- then refuses your own click): the game's window comes back and the piece is given as a link in the chat. Your
+-- Shift+click on it makes the game itself look it up in its window, where you buy it. Bought, it leaves the sheet.
 local function Buy(piece)
 	if not piece or not ns.AtAuction() then return end
-	local key = KeyOf(piece)
-	local frame = _G.AuctionHouseFrame
-	if not (key and frame and frame.SelectBrowseResult) then return end
 	bidding = piece
 	if ns.UseGame then ns.UseGame() end
-	-- (a moment for the game's window to come back in its place, then the piece opened in it)
-	C_Timer.After(0.05, function()
-		local ok = pcall(frame.SelectBrowseResult, frame, { itemKey = key, minPrice = piece.buyout, totalQuantity = piece.offers or 1 })
-		if not ok then pcall(frame.SelectBrowseResult, frame, { itemKey = Safe(AH.MakeItemKey, piece.id) }) end
-	end)
 	W.Print(L.GEAR_OPENED:format(piece.link))
 end
 ns.GearBuy = Buy -- (tests)

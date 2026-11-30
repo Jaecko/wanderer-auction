@@ -376,5 +376,5 @@ ns.LOCALES.zhTW = {
 		GEAR_MODE_GAIN = "最大提升",
 		GEAR_MODE_DESC = "最高性價比：在提升至少達到該部位最大提升一半的裝備中，選每金幣提升最多的（升級時常換裝，適合）。最大提升：上限內你能買到的最強裝備，不論價格。",
 		GEAR_BUY_IN_GAME = "在遊戲視窗購買",
-		GEAR_OPENED = "已在遊戲的拍賣場視窗開啟 %s：請在那裡用它的按鈕購買。「Wanderer 視窗」連結可帶你回來。",
+		GEAR_OPENED = "在聊天中按住 Shift 點擊 %s：遊戲會在它自己的視窗中查找，請在那裡用它的按鈕購買。視窗旁的 Wanderer Auction 按鈕可帶你回來。",
 }

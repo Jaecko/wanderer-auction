@@ -376,5 +376,5 @@ ns.LOCALES.esES = {
 		GEAR_MODE_GAIN = "Mayor ganancia",
 		GEAR_MODE_DESC = "Mejor relación: entre las piezas que aportan al menos la mitad de la mayor ganancia de un espacio, la mayor ganancia por el oro (lo adecuado al subir de nivel: se cambia a menudo). Mayor ganancia: la pieza más fuerte que puedes comprar, cueste lo que cueste bajo tu límite.",
 		GEAR_BUY_IN_GAME = "Comprar en la ventana del juego",
-		GEAR_OPENED = "%s abierto en la ventana de la casa de subastas del juego: cómpralo allí con su botón. El enlace «Ventana de Wanderer» te devuelve.",
+		GEAR_OPENED = "Mayús+clic en %s aquí en el chat: el juego lo busca en su propia ventana, cómpralo allí con su botón. El botón Wanderer Auction junto a esa ventana te devuelve.",
 }
