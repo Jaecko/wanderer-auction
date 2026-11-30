@@ -372,15 +372,31 @@ local function Same(a, b)
 	return idA ~= nil and idA == idB and (suffixA == suffixB or (suffixA == "" and suffixB == "0") or (suffixA == "0" and suffixB == ""))
 end
 ns.GearSame = Same -- (tests)
+-- Or by its name ("Leather Boots of the Monkey"), when the two links tell the suffix differently.
+local function SameName(link, piece)
+	if type(link) ~= "string" or Clean(link:match("item:(%d+)")) and tonumber(link:match("item:(%d+)")) ~= piece.id then return false end
+	local name = Clean(Safe(C_Item and C_Item.GetItemInfo or GetItemInfo, link)) or link:match("%[(.-)%]")
+	return name ~= nil and name == piece.name
+end
 
 local function Buy(piece)
 	if not piece or buying or bidding or not ns.AtAuction() then return end
 	if piece.buyout > (Clean(Safe(GetMoney)) or 0) then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(piece.buyout))) end
-	local key = Safe(AH.MakeItemKey, piece.id)
-	if not key then return end
-	buying = { piece = piece, key = key }
-	local order = Enum.AuctionHouseSortOrder
-	Safe(AH.SendSearchQuery, key, { { sortOrder = order.Price, reverseSort = false } }, true)
+	-- The piece's own key first (the game files gear by its item level and its suffix, "of the Bear": the bare
+	-- number finds nothing), the bare one after.
+	local keys = {}
+	local parts = {}
+	for value in ((piece.link:match("item:([%-%d:]+)") or "") .. ":"):gmatch("([^:]*):") do parts[#parts + 1] = value end
+	local suffix = tonumber(parts[7] or "") or 0
+	local level = Clean(Safe(C_Item and C_Item.GetDetailedItemLevelInfo or rawget(_G, "GetDetailedItemLevelInfo"), piece.link))
+		or Clean(select(4, Safe(C_Item and C_Item.GetItemInfo or GetItemInfo, piece.link))) or 0
+	local full = Safe(AH.MakeItemKey, piece.id, level, suffix)
+	if full then keys[#keys + 1] = full end
+	local bare = Safe(AH.MakeItemKey, piece.id)
+	if bare then keys[#keys + 1] = bare end
+	if not keys[1] then return end
+	buying = { piece = piece, keys = keys, try = 1 }
+	ns.GearSearch()
 	if Draw then Draw() end
 	-- (no answer: let go)
 	C_Timer.After(8, function()
@@ -393,6 +409,16 @@ local function Buy(piece)
 end
 ns.GearBuy = Buy -- (tests)
 
+-- The search for the piece's auctions, with its key of now.
+function ns.GearSearch()
+	if not buying then return end
+	local key = buying.keys[buying.try]
+	buying.key = key
+	ns.Debug("gear buy search", { id = buying.piece.id, link = buying.piece.link, try = buying.try, level = key.itemLevel, suffix = key.itemSuffix })
+	local order = Enum.AuctionHouseSortOrder
+	Safe(AH.SendSearchQuery, key, { { sortOrder = order.Price, reverseSort = false } }, true)
+end
+
 local function Forget(piece)
 	for index, each in ipairs(judged) do
 		if each == piece then table.remove(judged, index) break end
@@ -403,6 +429,14 @@ end
 ns.Listen("ITEM_SEARCH_RESULTS_UPDATED", function(key)
 	if not (buying and type(key) == "table" and Clean(key.itemID) == buying.piece.id) then return end
 	local piece = buying.piece
+	local count = Clean(Safe(AH.GetNumItemSearchResults, key)) or 0
+	-- (the first answer may come before its auctions: waited for, the timeout still running)
+	if count == 0 and not Clean(Safe(AH.HasFullItemSearchResults, key)) then return end
+	-- (nothing under its own key: the bare one tried)
+	if count == 0 and buying.keys[buying.try + 1] then
+		buying.try = buying.try + 1
+		return ns.GearSearch()
+	end
 	buying = nil
 	-- Its cheapest auction now, sold at once, not yours.
 	local best
@@ -411,7 +445,8 @@ ns.Listen("ITEM_SEARCH_RESULTS_UPDATED", function(key)
 		if type(result) == "table" then
 			local buyout, quantity = Clean(result.buyoutAmount), Clean(result.quantity) or 1
 			if buyout and buyout > 0 and quantity == 1 and not Clean(result.containsOwnerItem)
-				and Same(Clean(result.itemLink), piece.link) and (not best or buyout < best.buyout) then
+				and (Same(Clean(result.itemLink), piece.link) or SameName(Clean(result.itemLink), piece))
+				and (not best or buyout < best.buyout) then
 				best = { id = Clean(result.auctionID), buyout = buyout }
 			end
 		end
