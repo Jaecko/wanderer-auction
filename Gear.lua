@@ -185,7 +185,8 @@ local function Scan()
 	if scan.state == "asking" or scan.state == "reading" or scan.state == "loading" then return end
 	if not (ns.AtAuction() and AH.ReplicateItems) then return end
 	local wait = NextScanIn()
-	if wait > 0 then return W.Print(L.GEAR_TOO_SOON:format(math.ceil(wait / 60))) end
+	-- (Shift held: tried all the same; the game itself says no by not answering, said after a minute)
+	if wait > 0 and not (IsShiftKeyDown and IsShiftKeyDown()) then return W.Print(L.GEAR_TOO_SOON:format(math.ceil(wait / 60))) end
 	ns.DB().gearScanAt = time()
 	scan.state = "asking"
 	Safe(AH.ReplicateItems)
@@ -539,7 +540,7 @@ function Draw()
 	for _, card in ipairs(cards) do DrawCard(card) end
 	detail.status:SetText(Status())
 	local busy = scan.state == "asking" or scan.state == "reading" or scan.state == "loading"
-	detail.scan:SetEnabled(not busy and NextScanIn() == 0 and ns.AtAuction())
+	detail.scan:SetEnabled(not busy and ns.AtAuction())
 	if detail.spec then detail.spec:Refresh() end
 	if detail.weapons then detail.weapons:Refresh() end
 	DrawDetail()
