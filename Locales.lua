@@ -367,13 +367,15 @@ local LOCALES = {
 		GEAR_WEAPONS_DESC = "Which weapons to suggest: a tank looks for a one-hander and a shield, another wants a two-hander.",
 		GEAR_CAP = "Up to",
 		GEAR_CAP_DESC = "The most you want to pay for one piece (empty: no ceiling). Each place shows the biggest gain under it.",
-		GEAR_SCANNED_WAIT = "Looked at %d min ago, next look in %d min",
 		GEAR_IN_BAGS = "Better already in your bags",
 		GEAR_FROM = "From %s",
 		GEAR_FROM_LEVEL = "From level %d",
 		GEAR_NOTHING_BETTER = "Nothing better on sale",
 		GEAR_WHY = "No piece to buy here: %s.",
 		GEAR_OTHERS = "Other choices",
+		GEAR_SCANNED_HOURS = "Looked at %d h ago",
+		GEAR_PARTIAL = "reading stopped at %d %%",
+		GEAR_NEXT = "next look in %d min",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

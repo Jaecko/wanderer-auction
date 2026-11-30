@@ -109,14 +109,45 @@ local function Take(index)
 	end
 end
 
-local function Finish()
+-- What a look found, kept for this character: the pieces it can wear, their price, until the next look. Closed by
+-- mistake, a reload, another day: the sheet comes back as it was, its age said (the price is checked at the purchase
+-- anyway). A day old, let go: the auction house has changed too much.
+local KEPT_FOR = 24 * 3600
+local function Save()
+	local list = {}
+	for link, piece in pairs(scan.byLink) do
+		if not W.CanWear or W.CanWear(link) ~= false then
+			list[#list + 1] = link .. "	" .. piece.id .. "	" .. piece.buyout .. "	" .. piece.offers
+		end
+	end
+	ns.Mine().gearScan = { at = scan.at, partial = scan.partial, list = list }
+end
+local function Restore()
+	if scan.at or scan.state then return end
+	local kept = ns.Mine().gearScan
+	if type(kept) ~= "table" or type(kept.list) ~= "table" or not tonumber(kept.at) then return end
+	if time() - kept.at > KEPT_FOR then
+		ns.Mine().gearScan = nil
+		return
+	end
+	scan.byLink = {}
+	for _, line in ipairs(kept.list) do
+		local link, id, buyout, offers = tostring(line):match("^(.-)	(%d+)	(%d+)	(%d+)$")
+		if link then scan.byLink[link] = { link = link, id = tonumber(id), buyout = tonumber(buyout), offers = tonumber(offers) } end
+	end
+	scan.at, scan.partial, scan.state = kept.at, kept.partial, "done"
+end
+ns.GearRestore = Restore -- (tests)
+
+local function Finish(partial)
 	-- (the items the game did not know yet: read again once loaded, the others left out)
 	local late = scan.pending
 	scan.pending = {}
 	for _, index in ipairs(late) do
 		if Clean(select(18, Safe(AH.GetReplicateItemInfo, index))) then Take(index) end
 	end
-	scan.state, scan.at = "done", time()
+	scan.state, scan.at, scan.partial = "done", time(), partial and math.floor(scan.read / math.max(scan.total, 1) * 100) or nil
+	Save()
 	Judge()
 end
 
@@ -395,8 +426,10 @@ local function Status()
 	local wait = NextScanIn()
 	if scan.at then
 		local ago = math.floor((time() - scan.at) / 60)
-		if wait > 0 then return L.GEAR_SCANNED_WAIT:format(ago, math.ceil(wait / 60)) end
-		return L.GEAR_SCANNED:format(ago)
+		local words = ago >= 120 and L.GEAR_SCANNED_HOURS:format(math.floor(ago / 60)) or L.GEAR_SCANNED:format(ago)
+		if scan.partial then words = words .. U.SEPARATOR .. L.GEAR_PARTIAL:format(scan.partial) end
+		if wait > 0 then words = words .. U.SEPARATOR .. L.GEAR_NEXT:format(math.ceil(wait / 60)) end
+		return words
 	end
 	if wait > 0 then return L.GEAR_WAIT:format(math.ceil(wait / 60)) end
 	return L.GEAR_READY
@@ -750,13 +783,19 @@ local function OnShow()
 	local prefs = Prefs()
 	if detail.cap then detail.cap:Set(prefs.cap) end
 	Load()
+	Restore()
 	if scan.at then Judge() else Draw() end
 end
 
 local function Closed()
 	buying, bidding = nil, nil
-	-- (a look under way when the auction house closes: let go; what was read stays for the next visit)
-	if scan.state == "asking" or scan.state == "reading" or scan.state == "loading" then scan.state = nil end
+	-- (a look under way when the auction house closes: what was read so far kept, said to be part of it; asked
+	-- and not answered yet: let go)
+	if scan.state == "reading" or scan.state == "loading" then
+		Finish(scan.state == "reading")
+	elseif scan.state == "asking" then
+		scan.state = nil
+	end
 end
 
 -- (the places with a piece worth buying, beside the tab)
