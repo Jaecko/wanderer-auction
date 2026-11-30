@@ -334,7 +334,6 @@ ns.LOCALES.ptBR = {
 		GEAR_SCAN_DESC = "Lê a casa de leilões inteira de uma vez. O jogo permite a cada 15 minutos. Shift+clique: tentar mesmo assim.",
 		GEAR_ASKING = "Perguntando à casa de leilões...",
 		GEAR_READING = "Lendo os leilões: %d %%",
-		GEAR_LOADING = "Lendo os últimos itens...",
 		GEAR_SCANNED = "Olhado há %d min",
 		GEAR_WAIT = "Próxima olhada possível em %d min",
 		GEAR_READY = "Pronto: Olhar tudo lê a casa de leilões inteira",
@@ -373,4 +372,6 @@ ns.LOCALES.ptBR = {
 		GEAR_SCANNED_HOURS = "Olhado há %d h",
 		GEAR_PARTIAL = "leitura interrompida em %d %%",
 		GEAR_NEXT = "próxima olhada em %d min",
+		GEAR_TOTAL = "As %d peças: %s",
+		GEAR_LOADING_COUNT = "Aguardando %d itens do jogo...",
 }

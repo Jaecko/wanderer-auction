@@ -334,7 +334,6 @@ ns.LOCALES.itIT = {
 		GEAR_SCAN_DESC = "Legge tutta la casa d'aste in una volta. Il gioco lo permette ogni 15 minuti. Maiusc+clic: provare comunque.",
 		GEAR_ASKING = "Chiedo alla casa d'aste...",
 		GEAR_READING = "Lettura delle aste: %d %%",
-		GEAR_LOADING = "Lettura degli ultimi oggetti...",
 		GEAR_SCANNED = "Guardato %d min fa",
 		GEAR_WAIT = "Prossima occhiata possibile tra %d min",
 		GEAR_READY = "Pronto: Guarda tutto legge tutta la casa d'aste",
@@ -373,4 +372,6 @@ ns.LOCALES.itIT = {
 		GEAR_SCANNED_HOURS = "Guardato %d h fa",
 		GEAR_PARTIAL = "lettura interrotta al %d %%",
 		GEAR_NEXT = "prossima occhiata tra %d min",
+		GEAR_TOTAL = "Tutti i %d pezzi: %s",
+		GEAR_LOADING_COUNT = "In attesa di %d oggetti dal gioco...",
 }

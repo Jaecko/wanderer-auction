@@ -334,7 +334,6 @@ ns.LOCALES.frFR = {
 		GEAR_SCAN_DESC = "Lit tout l'hôtel des ventes d'un coup. Le jeu le permet une fois toutes les 15 minutes. Maj+clic : essayer quand même.",
 		GEAR_ASKING = "Demande à l'hôtel des ventes...",
 		GEAR_READING = "Lecture des ventes : %d %%",
-		GEAR_LOADING = "Lecture des derniers objets...",
 		GEAR_SCANNED = "Regardé il y a %d min",
 		GEAR_WAIT = "Prochain coup d'œil possible dans %d min",
 		GEAR_READY = "Prêt : Tout regarder lit tout l'hôtel des ventes",
@@ -373,4 +372,6 @@ ns.LOCALES.frFR = {
 		GEAR_SCANNED_HOURS = "Regardé il y a %d h",
 		GEAR_PARTIAL = "lecture interrompue à %d %%",
 		GEAR_NEXT = "prochain coup d'œil dans %d min",
+		GEAR_TOTAL = "Les %d pièces : %s",
+		GEAR_LOADING_COUNT = "Attente de %d objets du jeu...",
 }

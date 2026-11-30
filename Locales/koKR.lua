@@ -334,7 +334,6 @@ ns.LOCALES.koKR = {
 		GEAR_SCAN_DESC = "경매장 전체를 한 번에 읽습니다. 게임은 15분마다 한 번 허용합니다. Shift+클릭: 그래도 시도.",
 		GEAR_ASKING = "경매장에 묻는 중...",
 		GEAR_READING = "경매 읽는 중: %d %%",
-		GEAR_LOADING = "마지막 아이템 읽는 중...",
 		GEAR_SCANNED = "%d분 전에 봄",
 		GEAR_WAIT = "%d분 뒤에 다시 볼 수 있음",
 		GEAR_READY = "준비됨: 전체 보기가 경매장 전체를 읽습니다",
@@ -373,4 +372,6 @@ ns.LOCALES.koKR = {
 		GEAR_SCANNED_HOURS = "%d시간 전에 봄",
 		GEAR_PARTIAL = "%d %%에서 읽기 중단",
 		GEAR_NEXT = "%d분 뒤 다시 볼 수 있음",
+		GEAR_TOTAL = "장비 %d개 모두: %s",
+		GEAR_LOADING_COUNT = "게임에서 아이템 %d개를 기다리는 중...",
 }

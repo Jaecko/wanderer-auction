@@ -334,7 +334,6 @@ ns.LOCALES.deDE = {
 		GEAR_SCAN_DESC = "Liest das ganze Auktionshaus auf einmal. Das Spiel erlaubt es alle 15 Minuten. Umschalt+Klick: trotzdem versuchen.",
 		GEAR_ASKING = "Frage das Auktionshaus...",
 		GEAR_READING = "Lese die Auktionen: %d %%",
-		GEAR_LOADING = "Lese die letzten Gegenstände...",
 		GEAR_SCANNED = "Vor %d Min angesehen",
 		GEAR_WAIT = "Nächster Blick möglich in %d Min",
 		GEAR_READY = "Bereit: Alles ansehen liest das ganze Auktionshaus",
@@ -373,4 +372,6 @@ ns.LOCALES.deDE = {
 		GEAR_SCANNED_HOURS = "Vor %d Std angesehen",
 		GEAR_PARTIAL = "Lesen bei %d %% unterbrochen",
 		GEAR_NEXT = "nächster Blick in %d Min",
+		GEAR_TOTAL = "Alle %d Teile: %s",
+		GEAR_LOADING_COUNT = "Warte auf %d Gegenstände des Spiels...",
 }

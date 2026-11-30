@@ -334,7 +334,6 @@ ns.LOCALES.esES = {
 		GEAR_SCAN_DESC = "Lee toda la casa de subastas de una vez. El juego lo permite cada 15 minutos. Mayús+clic: intentarlo de todos modos.",
 		GEAR_ASKING = "Preguntando a la casa de subastas...",
 		GEAR_READING = "Leyendo las subastas: %d %%",
-		GEAR_LOADING = "Leyendo los últimos objetos...",
 		GEAR_SCANNED = "Mirado hace %d min",
 		GEAR_WAIT = "Próximo vistazo posible en %d min",
 		GEAR_READY = "Listo: Mirarlo todo lee toda la casa de subastas",
@@ -373,4 +372,6 @@ ns.LOCALES.esES = {
 		GEAR_SCANNED_HOURS = "Mirado hace %d h",
 		GEAR_PARTIAL = "lectura interrumpida al %d %%",
 		GEAR_NEXT = "próximo vistazo en %d min",
+		GEAR_TOTAL = "Las %d piezas: %s",
+		GEAR_LOADING_COUNT = "Esperando %d objetos del juego...",
 }

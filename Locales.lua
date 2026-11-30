@@ -337,7 +337,6 @@ local LOCALES = {
 		GEAR_SCAN_DESC = "Reads the whole auction house at once. The game allows it once every 15 minutes. Shift+click: try all the same.",
 		GEAR_ASKING = "Asking the auction house...",
 		GEAR_READING = "Reading the auctions: %d %%",
-		GEAR_LOADING = "Reading the last items...",
 		GEAR_SCANNED = "Looked at %d min ago",
 		GEAR_WAIT = "Next look possible in %d min",
 		GEAR_READY = "Ready: Look at all reads the whole auction house",
@@ -376,6 +375,8 @@ local LOCALES = {
 		GEAR_SCANNED_HOURS = "Looked at %d h ago",
 		GEAR_PARTIAL = "reading stopped at %d %%",
 		GEAR_NEXT = "next look in %d min",
+		GEAR_TOTAL = "All %d pieces: %s",
+		GEAR_LOADING_COUNT = "Waiting for %d items from the game...",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

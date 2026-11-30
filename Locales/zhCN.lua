@@ -334,7 +334,6 @@ ns.LOCALES.zhCN = {
 		GEAR_SCAN_DESC = "一次读取整个拍卖行。游戏每 15 分钟允许一次。Shift+点击：仍然尝试。",
 		GEAR_ASKING = "正在询问拍卖行...",
 		GEAR_READING = "正在读取拍卖：%d%%",
-		GEAR_LOADING = "正在读取最后的物品...",
 		GEAR_SCANNED = "%d 分钟前查看",
 		GEAR_WAIT = "%d 分钟后可再次查看",
 		GEAR_READY = "就绪：“全部查看”会读取整个拍卖行",
@@ -373,4 +372,6 @@ ns.LOCALES.zhCN = {
 		GEAR_SCANNED_HOURS = "%d 小时前查看",
 		GEAR_PARTIAL = "读取在 %d%% 时中断",
 		GEAR_NEXT = "%d 分钟后可再看",
+		GEAR_TOTAL = "全部 %d 件：%s",
+		GEAR_LOADING_COUNT = "正在等待游戏的 %d 件物品...",
 }

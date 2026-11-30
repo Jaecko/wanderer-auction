@@ -20,7 +20,7 @@ local AH = ns.AH
 
 local SCAN_EVERY = 15 * 60 -- seconds between two looks at the whole auction house (the game's rule)
 local BATCH = 400 -- auctions read at a time
-local LOAD_WAIT = 4 -- seconds the items the game did not know yet are waited for
+local LOAD_WAIT, LOAD_STEP = 30, 2 -- seconds the items the game did not know yet are waited for, asked again every
 local ARMOR_CLASS, WEAPON_CLASS = 4, 2
 local CARD_W, CARD_H, CARD_GAP = 196, 42, 6 -- a place of the sheet
 local DOLL_W = 640 -- the sheet's width (two columns, the model between them)
@@ -151,6 +151,26 @@ local function Finish(partial)
 	Judge()
 end
 
+-- The items the game did not know yet: those it knows now taken, the others asked again, a little at a time, until
+-- all are known or the wait is over (the rest left out then).
+function ns.GearWaitItems()
+	if scan.state ~= "loading" then return end
+	local still = {}
+	for _, index in ipairs(scan.pending) do
+		local itemID = Clean(select(17, Safe(AH.GetReplicateItemInfo, index)))
+		if Clean(select(18, Safe(AH.GetReplicateItemInfo, index))) then
+			Take(index)
+		elseif itemID then
+			still[#still + 1] = index
+			U.LoadItem(itemID)
+		end
+	end
+	scan.pending = still
+	if Draw then Draw() end
+	if not still[1] or GetTime() - (scan.loadingSince or 0) >= LOAD_WAIT then return Finish() end
+	C_Timer.After(LOAD_STEP, ns.GearWaitItems)
+end
+
 local function ReadFrom(start)
 	if scan.state ~= "reading" then return end
 	local last = math.min(start + BATCH, scan.total) - 1
@@ -159,8 +179,8 @@ local function ReadFrom(start)
 	if Draw then Draw() end
 	if scan.read >= scan.total then
 		if scan.pending[1] then
-			scan.state = "loading"
-			C_Timer.After(LOAD_WAIT, function() if scan.state == "loading" then Finish() end end)
+			scan.state, scan.loadingSince = "loading", GetTime()
+			C_Timer.After(LOAD_STEP, ns.GearWaitItems)
 		else
 			Finish()
 		end
@@ -203,14 +223,6 @@ end
 ns.GearScan = Scan -- (tests)
 
 ns.Listen("REPLICATE_ITEM_LIST_UPDATE", Answered)
-ns.Listen("ITEM_DATA_LOAD_RESULT", function()
-	-- (all the late ones known now: no need to wait longer)
-	if scan.state ~= "loading" then return end
-	for _, index in ipairs(scan.pending) do
-		if not Clean(select(18, Safe(AH.GetReplicateItemInfo, index))) then return end
-	end
-	Finish()
-end)
 
 -- Weighed --------------------------------------------------------------------------------------------------------
 
@@ -425,7 +437,7 @@ local function Visible() return page ~= nil and page:IsVisible() end
 local function Status()
 	if scan.state == "asking" then return L.GEAR_ASKING end
 	if scan.state == "reading" then return L.GEAR_READING:format(math.floor(scan.read / math.max(scan.total, 1) * 100)) end
-	if scan.state == "loading" then return L.GEAR_LOADING end
+	if scan.state == "loading" then return L.GEAR_LOADING_COUNT:format(#scan.pending) end
 	local wait = NextScanIn()
 	if scan.at then
 		local ago = math.floor((time() - scan.at) / 60)
@@ -539,6 +551,13 @@ function Draw()
 	picks = Picks()
 	for _, card in ipairs(cards) do DrawCard(card) end
 	detail.status:SetText(Status())
+	-- (one piece a place, as shown: what buying them all would cost; red past the gold you carry)
+	local count, sum = 0, 0
+	for _, entry in pairs(picks) do
+		if entry.pick then count, sum = count + 1, sum + entry.pick.buyout end
+	end
+	detail.total:SetText(count > 0 and L.GEAR_TOTAL:format(count, U.Coins(sum)) or "")
+	detail.total:SetTextColor(Skin.RGB(sum > (Clean(Safe(GetMoney)) or 0) and "bad" or "text"))
 	local busy = scan.state == "asking" or scan.state == "reading" or scan.state == "loading"
 	detail.scan:SetEnabled(not busy and ns.AtAuction())
 	if detail.spec then detail.spec:Refresh() end
@@ -644,6 +663,9 @@ local function Build(built)
 	Skin.Tooltip(detail.scan, L.GEAR_SCAN_DESC, "ANCHOR_BOTTOM")
 	detail.status = Skin.Text(page, "GameTooltipTextSmall", "muted")
 	detail.status:SetPoint("TOPRIGHT", detail.scan, "BOTTOMRIGHT", 0, -4)
+	-- What all the pieces proposed would cost together.
+	detail.total = Skin.Text(page, "GameTooltipText", "text")
+	detail.total:SetPoint("TOPRIGHT", detail.status, "BOTTOMRIGHT", 0, -6)
 	-- Second line: the ceiling, the gold you carry.
 	local capCaps = Skin.Caps(page, L.GEAR_CAP)
 	capCaps:SetPoint("TOPLEFT", forCaps, "BOTTOMLEFT", 0, -22)
@@ -825,3 +847,28 @@ end)
 function ns.GearState() return scan end
 function ns.GearChoosePlace(key) chosenPlace = key; Draw() end
 function ns.GearShown() return (Shown()) end
+
+-- /wauction gear: where the pieces of the last look went (read, kept, waiting for the game, weighed better,
+-- shown), for a problem seen in game.
+function ns.GearReport()
+	local kept, better, sample = 0, 0, nil
+	for link in pairs(scan.byLink) do
+		kept = kept + 1
+		local gain = W.UpgradeGain and W.UpgradeGain(link)
+		if gain then better = better + 1 elseif not sample then sample = link end
+	end
+	local shown = 0
+	for _, entry in pairs(picks) do if entry.pick then shown = shown + 1 end end
+	local prefs = Prefs()
+	W.Print(("gear: state %s, read %d/%d, waiting %d, kept %d, better %d, judged %d, shown %d"):format(tostring(scan.state),
+		scan.read or 0, scan.total or 0, #scan.pending, kept, better, #judged, shown))
+	W.Print(("gear: afford %s, cap %d, weapons %s, money %d, compare %s, choice %s"):format(tostring(prefs.afford), prefs.cap,
+		prefs.weapons, Clean(Safe(GetMoney)) or 0, tostring(W.UpgradeGain ~= nil), tostring(W.PlayChoice and W.PlayChoice())))
+	if sample then
+		local stats = U.ItemStats(sample)
+		local count = 0
+		for _ in pairs(stats) do count = count + 1 end
+		W.Print(("gear: sample %s, kind %s, wear %s, stats %d"):format(sample, tostring(GearKind(sample)),
+			tostring(W.CanWear and W.CanWear(sample)), count))
+	end
+end

@@ -334,7 +334,6 @@ ns.LOCALES.zhTW = {
 		GEAR_SCAN_DESC = "一次讀取整個拍賣場。遊戲每 15 分鐘允許一次。Shift+點擊：仍然嘗試。",
 		GEAR_ASKING = "正在詢問拍賣場...",
 		GEAR_READING = "正在讀取拍賣：%d%%",
-		GEAR_LOADING = "正在讀取最後的物品...",
 		GEAR_SCANNED = "%d 分鐘前查看",
 		GEAR_WAIT = "%d 分鐘後可再次查看",
 		GEAR_READY = "就緒：「全部查看」會讀取整個拍賣場",
@@ -373,4 +372,6 @@ ns.LOCALES.zhTW = {
 		GEAR_SCANNED_HOURS = "%d 小時前查看",
 		GEAR_PARTIAL = "讀取在 %d%% 時中斷",
 		GEAR_NEXT = "%d 分鐘後可再看",
+		GEAR_TOTAL = "全部 %d 件：%s",
+		GEAR_LOADING_COUNT = "正在等待遊戲的 %d 件物品...",
 }

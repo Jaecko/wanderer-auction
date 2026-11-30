@@ -608,6 +608,7 @@ function ns.Init()
 	SlashCmdList.WANDERERAUCTION = function(text)
 		local word, rest = strtrim(text or ""):match("^(%S*)%s*(.-)$")
 		if word and word:lower() == "debug" and ns.DebugCommand then return ns.DebugCommand(rest) end
+		if word and word:lower() == "gear" and ns.GearReport then return ns.GearReport() end
 		ns.ToggleList()
 	end
 end
