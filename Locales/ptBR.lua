@@ -377,4 +377,5 @@ ns.LOCALES.ptBR = {
 		GEAR_MODE_DESC = "Melhor custo-benefício: entre as peças que trazem pelo menos metade do maior ganho de um espaço, o maior ganho pelo ouro (o certo ao subir de nível: troca-se muito). Maior ganho: a peça mais forte que você pode comprar, custe o que custar abaixo do seu limite.",
 		GEAR_BUY_IN_GAME = "Comprar na janela do jogo",
 		GEAR_OPENED = "Shift+clique em %s aqui no chat: o jogo procura na própria janela, compre lá com o botão dela. O botão Wanderer Auction ao lado dessa janela traz você de volta.",
+		GEAR_OPENED_VARIANT = "Shift+clique em %s aqui no chat: o jogo procura a peça na própria janela. Na lista, pegue a variante \"%s\" por %s e compre lá.",
 }

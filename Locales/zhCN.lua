@@ -377,4 +377,5 @@ ns.LOCALES.zhCN = {
 		GEAR_MODE_DESC = "最高性价比：在提升至少达到该部位最大提升一半的装备中，选每金币提升最多的（升级时常换装，适合）。最大提升：上限内你能买到的最强装备，不论价格。",
 		GEAR_BUY_IN_GAME = "在游戏窗口购买",
 		GEAR_OPENED = "在聊天中按住 Shift 点击 %s：游戏会在它自己的窗口中查找，请在那里用它的按钮购买。窗口旁的 Wanderer Auction 按钮可带你回来。",
+		GEAR_OPENED_VARIANT = "在聊天中按住 Shift 点击 %s：游戏会在它自己的窗口中查找。在列表中选择“%s”变体（%s），并在那里购买。",
 }

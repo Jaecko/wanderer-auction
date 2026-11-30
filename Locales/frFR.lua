@@ -377,4 +377,5 @@ ns.LOCALES.frFR = {
 		GEAR_MODE_DESC = "Meilleur rapport : parmi les pièces qui apportent au moins la moitié du plus gros gain d'un emplacement, le plus de gain pour l'or (ce qu'il faut en montée de niveau : on change souvent de pièces). Plus gros gain : la pièce la plus forte que vous pouvez acheter, quel que soit son prix sous votre plafond.",
 		GEAR_BUY_IN_GAME = "Acheter dans le jeu",
 		GEAR_OPENED = "Maj+clic sur %s ici dans le chat : le jeu le cherche dans sa propre fenêtre, achetez-le là avec son bouton. Le bouton Wanderer Auction à côté de cette fenêtre vous ramène.",
+		GEAR_OPENED_VARIANT = "Maj+clic sur %s ici dans le chat : le jeu cherche la pièce dans sa propre fenêtre. Dans sa liste, prenez la variante « %s » à %s et achetez-la là.",
 }

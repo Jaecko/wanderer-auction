@@ -380,6 +380,7 @@ local LOCALES = {
 		GEAR_MODE_DESC = "Best value: among the pieces bringing at least half the biggest gain of a place, the most gain for the gold (what levelling wants: you change pieces often). Biggest gain: the strongest piece you can buy, whatever it costs under your ceiling.",
 		GEAR_BUY_IN_GAME = "Buy in the game's window",
 		GEAR_OPENED = "Shift+click %s here in the chat: the game looks it up in its own window, buy it there with its button. The Wanderer Auction button beside that window brings you back.",
+		GEAR_OPENED_VARIANT = "Shift+click %s here in the chat: the game looks up the piece in its own window. In its list, take the variant \"%s\" at %s and buy it there.",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

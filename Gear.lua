@@ -379,6 +379,14 @@ local function Buy(piece)
 	if not piece or not ns.AtAuction() then return end
 	bidding = piece
 	if ns.UseGame then ns.UseGame() end
+	-- (a piece with a variant, "of the Monkey": the game files it under its plain name, the variant chosen in its
+	-- list; the plain piece given to look up, the variant and its price said)
+	local plainName, plainLink = Safe(C_Item and C_Item.GetItemInfo or GetItemInfo, piece.id)
+	plainName, plainLink = Clean(plainName), Clean(plainLink)
+	if plainLink and plainName and plainName ~= piece.name then
+		local variant = piece.name:sub(1, #plainName) == plainName and piece.name:sub(#plainName + 1):gsub("^%s+", "") or piece.name
+		return W.Print(L.GEAR_OPENED_VARIANT:format(plainLink, variant, U.Coins(piece.buyout)))
+	end
 	W.Print(L.GEAR_OPENED:format(piece.link))
 end
 ns.GearBuy = Buy -- (tests)
