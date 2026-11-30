@@ -354,11 +354,8 @@ local LOCALES = {
 		GEAR_HOW = "An estimate for what you play, never a simulation: effects such as procs and enchants are not counted.",
 		GEAR_EMPTY = "Look at all reads the whole auction house: each place of the sheet then shows the biggest gain you can buy.",
 		GEAR_NEEDS_WANDERER = "This page needs Wanderer's gear comparison (Wanderer 1.4.106 or newer, the comparison on).",
-		GEAR_CONFIRM = "Buy %s for %s?\nBetter for you: %s.",
-		GEAR_PRICE_MOVED = "The price changed: %s at the look, %s now.",
-		GEAR_GONE = "%s is no longer for sale.",
 		GEAR_BOUGHT = "Bought: %s. It waits in your mailbox.",
-		HELP_GEAR = "Choose what you play at the top, then Look at all. Each place of your sheet shows one piece: the biggest gain you can buy, under your ceiling (and the gold you carry if ticked), its gain on its icon, its price below. A place without one says why. Click a place: its piece on the right, what it replaces, what it costs in the end, the other choices; the pointer over a piece dresses your character in it. Buy checks the price first and asks.",
+		HELP_GEAR = "Choose what you play at the top, then Look at all. Each place of your sheet shows one piece: the best value or the biggest gain you can buy, under your ceiling (and the gold you carry if ticked), its gain on its icon, its price below. A place without one says why. Click a place: its piece on the right, what it replaces, what it costs in the end, the other choices; the pointer over a piece dresses your character in it. WoW Forever lets no addon buy: Buy in the game's window opens that very piece there, where you buy it.",
 		GEAR_WEAPONS = "Weapons",
 		GEAR_WEAPONS_BOTH = "All",
 		GEAR_WEAPONS_ONE = "One hand + off hand",
@@ -381,6 +378,8 @@ local LOCALES = {
 		GEAR_MODE_VALUE = "Best value",
 		GEAR_MODE_GAIN = "Biggest gain",
 		GEAR_MODE_DESC = "Best value: among the pieces bringing at least half the biggest gain of a place, the most gain for the gold (what levelling wants: you change pieces often). Biggest gain: the strongest piece you can buy, whatever it costs under your ceiling.",
+		GEAR_BUY_IN_GAME = "Buy in the game's window",
+		GEAR_OPENED = "%s opened in the game's auction house window: buy it there with its button. Wanderer's window comes back with its link.",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

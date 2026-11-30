@@ -355,7 +355,6 @@ ns.GearPicks = Picks -- (tests)
 
 -- Buying --------------------------------------------------------------------------------------------------------
 
-local buying -- { piece, key }: its auctions looked at, then asked
 local bidding -- the piece bought, waiting for the game's word
 
 -- The same piece (its id and its suffix, "of the Bear"): two links of it may differ elsewhere.
@@ -372,52 +371,35 @@ local function Same(a, b)
 	return idA ~= nil and idA == idB and (suffixA == suffixB or (suffixA == "" and suffixB == "0") or (suffixA == "0" and suffixB == ""))
 end
 ns.GearSame = Same -- (tests)
--- Or by its name ("Leather Boots of the Monkey"), when the two links tell the suffix differently.
-local function SameName(link, piece)
-	if type(link) ~= "string" or Clean(link:match("item:(%d+)")) and tonumber(link:match("item:(%d+)")) ~= piece.id then return false end
-	local name = Clean(Safe(C_Item and C_Item.GetItemInfo or GetItemInfo, link)) or link:match("%[(.-)%]")
-	return name ~= nil and name == piece.name
-end
 
-local function Buy(piece)
-	if not piece or buying or bidding or not ns.AtAuction() then return end
-	if piece.buyout > (Clean(Safe(GetMoney)) or 0) then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(piece.buyout))) end
-	-- The piece's own key first (the game files gear by its item level and its suffix, "of the Bear": the bare
-	-- number finds nothing), the bare one after.
-	local keys = {}
+-- WoW Forever lets no addon buy at the auction house (the game blocks it): the piece is opened in the game's own
+-- auction house window, on its very key (its item level and suffix, "of the Bear"), where you buy it with the
+-- game's button. Bought there, it leaves the sheet; Wanderer's window comes back with its link.
+local function KeyOf(piece)
 	local parts = {}
 	for value in ((piece.link:match("item:([%-%d:]+)") or "") .. ":"):gmatch("([^:]*):") do parts[#parts + 1] = value end
 	local suffix = tonumber(parts[7] or "") or 0
 	local level = Clean(Safe(C_Item and C_Item.GetDetailedItemLevelInfo or rawget(_G, "GetDetailedItemLevelInfo"), piece.link))
 		or Clean(select(4, Safe(C_Item and C_Item.GetItemInfo or GetItemInfo, piece.link))) or 0
-	local full = Safe(AH.MakeItemKey, piece.id, level, suffix)
-	if full then keys[#keys + 1] = full end
-	local bare = Safe(AH.MakeItemKey, piece.id)
-	if bare then keys[#keys + 1] = bare end
-	if not keys[1] then return end
-	buying = { piece = piece, keys = keys, try = 1 }
-	ns.GearSearch()
-	if Draw then Draw() end
-	-- (no answer: let go)
-	C_Timer.After(8, function()
-		if buying and buying.piece == piece then
-			buying = nil
-			W.Print(L.GEAR_NO_ANSWER)
-			if Draw then Draw() end
-		end
+	return Safe(AH.MakeItemKey, piece.id, level, suffix) or Safe(AH.MakeItemKey, piece.id)
+end
+ns.GearKeyOf = KeyOf -- (tests)
+
+local function Buy(piece)
+	if not piece or not ns.AtAuction() then return end
+	local key = KeyOf(piece)
+	local frame = _G.AuctionHouseFrame
+	if not (key and frame and frame.SelectBrowseResult) then return end
+	bidding = piece
+	if ns.UseGame then ns.UseGame() end
+	-- (a moment for the game's window to come back in its place, then the piece opened in it)
+	C_Timer.After(0.05, function()
+		local ok = pcall(frame.SelectBrowseResult, frame, { itemKey = key, minPrice = piece.buyout, totalQuantity = piece.offers or 1 })
+		if not ok then pcall(frame.SelectBrowseResult, frame, { itemKey = Safe(AH.MakeItemKey, piece.id) }) end
 	end)
+	W.Print(L.GEAR_OPENED:format(piece.link))
 end
 ns.GearBuy = Buy -- (tests)
-
--- The search for the piece's auctions, with its key of now.
-function ns.GearSearch()
-	if not buying then return end
-	local key = buying.keys[buying.try]
-	buying.key = key
-	ns.Debug("gear buy search", { id = buying.piece.id, link = buying.piece.link, try = buying.try, level = key.itemLevel, suffix = key.itemSuffix })
-	local order = Enum.AuctionHouseSortOrder
-	Safe(AH.SendSearchQuery, key, { { sortOrder = order.Price, reverseSort = false } }, true)
-end
 
 local function Forget(piece)
 	for index, each in ipairs(judged) do
@@ -426,48 +408,7 @@ local function Forget(piece)
 	scan.byLink[piece.link] = nil
 end
 
-ns.Listen("ITEM_SEARCH_RESULTS_UPDATED", function(key)
-	if not (buying and type(key) == "table" and Clean(key.itemID) == buying.piece.id) then return end
-	local piece = buying.piece
-	local count = Clean(Safe(AH.GetNumItemSearchResults, key)) or 0
-	-- (the first answer may come before its auctions: waited for, the timeout still running)
-	if count == 0 and not Clean(Safe(AH.HasFullItemSearchResults, key)) then return end
-	-- (nothing under its own key: the bare one tried)
-	if count == 0 and buying.keys[buying.try + 1] then
-		buying.try = buying.try + 1
-		return ns.GearSearch()
-	end
-	buying = nil
-	-- Its cheapest auction now, sold at once, not yours.
-	local best
-	for index = 1, Clean(Safe(AH.GetNumItemSearchResults, key)) or 0 do
-		local result = Safe(AH.GetItemSearchResultInfo, key, index)
-		if type(result) == "table" then
-			local buyout, quantity = Clean(result.buyoutAmount), Clean(result.quantity) or 1
-			if buyout and buyout > 0 and quantity == 1 and not Clean(result.containsOwnerItem)
-				and (Same(Clean(result.itemLink), piece.link) or SameName(Clean(result.itemLink), piece))
-				and (not best or buyout < best.buyout) then
-				best = { id = Clean(result.auctionID), buyout = buyout }
-			end
-		end
-	end
-	if not (best and best.id) then
-		W.Print(L.GEAR_GONE:format(piece.link))
-		Forget(piece)
-		if Draw then Draw() end
-		return
-	end
-	if best.buyout > (Clean(Safe(GetMoney)) or 0) then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(best.buyout))) end
-	local words = L.GEAR_CONFIRM:format(piece.link, U.Coins(best.buyout), ns.GearPercent(piece.gain))
-	if best.buyout > piece.buyout then words = L.GEAR_PRICE_MOVED:format(U.Coins(piece.buyout), U.Coins(best.buyout)) .. "\n" .. words end
-	Skin.Ask(words, function()
-		bidding = piece
-		Safe(AH.PlaceBid, best.id, best.buyout)
-		C_Timer.After(10, function() if bidding == piece then bidding = nil end end)
-	end)
-	if Draw then Draw() end
-end)
-
+-- (bought in the game's window: the piece opened from here leaves the sheet; another purchase is the game's own)
 ns.Listen("ITEM_PURCHASED", function()
 	if not bidding then return end
 	local piece = bidding
@@ -587,7 +528,7 @@ local function DrawDetail()
 	detail.price.value:SetText(U.Coins(pick.buyout))
 	detail.back.value:SetText(U.Coins(pick.buyout - pick.net))
 	detail.net.value:SetText(U.Coins(pick.net))
-	detail.buy:SetEnabled(not buying and not bidding and ns.AtAuction())
+	detail.buy:SetEnabled(ns.AtAuction())
 	-- The other choices for this place, the shown one in gold.
 	local others = entry.others or {}
 	detail.othersCaps:SetShown(others[2] ~= nil)
@@ -862,7 +803,7 @@ local function Build(built)
 		row:SetScript("OnLeave", function() GameTooltip:Hide() Dress(nil) end)
 		detail.others[index] = row
 	end
-	detail.buy = Skin.Button(inner, L.BUY, function() Buy((Shown())) end, "main", 150)
+	detail.buy = Skin.Button(inner, L.GEAR_BUY_IN_GAME, function() Buy((Shown())) end, "main", 190)
 	detail.buy:SetHeight(36)
 	detail.buy:SetPoint("BOTTOMRIGHT")
 	local how = Skin.Text(inner, "GameTooltipTextSmall", "muted")
@@ -883,7 +824,7 @@ local function OnShow()
 end
 
 local function Closed()
-	buying, bidding = nil, nil
+	bidding = nil
 	-- (a look under way when the auction house closes: what was read so far kept, said to be part of it; asked
 	-- and not answered yet: let go)
 	if scan.state == "reading" or scan.state == "loading" then
