@@ -1,14 +1,16 @@
 local _, ns = ...
 local L = ns.L
 
--- Gear: what the auction house sells that is better than what you wear, for what you play. One look at the whole
--- auction house (the game allows it once every quarter of an hour, for the whole game), then each piece you can
--- wear weighed by Wanderer's own judgment, the one of its tooltips and of the bags' arrows: your choice of play
--- (a branch of your talents, a feral druid's bear or cat, a Pawn scale), the weights of that choice. Shown by
--- place (head, neck...), the best first: how much better, its price, what it costs in the end (a merchant gives
--- something back for it one day). In each place two marks: the best gain, and the best value (the most gain for
--- the gold). What you play is chosen at the top; another choice weighs it all again at once, without looking again.
--- A purchase looks at the item's auctions first: the price checked, asked, then bought (the game wants your click).
+-- Gear: what the auction house sells that is better than what you wear, for what you play, laid out as your
+-- character sheet. One look at the whole auction house (the game allows it once every quarter of an hour, for the
+-- whole game; a look another addon asked is read too), then each piece you can wear weighed by Wanderer's own
+-- judgment, the one of its tooltips and of the bags' arrows: your choice of play (a branch of your talents, a feral
+-- druid's bear or cat, a Pawn scale). Each place of the sheet shows one piece: the biggest gain you can buy now
+-- (under your price ceiling, the gold you carry if you want it so), its gain on its icon, its price. A place
+-- without one says why: nothing better on sale, from what price, from what level, or better already in your bags.
+-- A place chosen: its piece on the right (what it replaces, what it costs in the end) and the other choices
+-- there; your character wears it on the model while the pointer is over it. A purchase looks at the piece's
+-- auctions first: the price checked, asked, then bought (the game wants your click).
 
 local W = Wanderer
 local U = W and W.Util
@@ -16,27 +18,51 @@ local Skin = W and W.Skin
 local Safe, Clean = U and U.Safe, U and U.Clean
 local AH = ns.AH
 
-local LIST_WIDTH = 600
 local SCAN_EVERY = 15 * 60 -- seconds between two looks at the whole auction house (the game's rule)
 local BATCH = 400 -- auctions read at a time
 local LOAD_WAIT = 4 -- seconds the items the game did not know yet are waited for
-local SHOWN_EACH = 3 -- pieces shown in a place before "more"
 local ARMOR_CLASS, WEAPON_CLASS = 4, 2
+local CARD_W, CARD_H, CARD_GAP = 196, 42, 6 -- a place of the sheet
+local DOLL_W = 640 -- the sheet's width (two columns, the model between them)
+local OTHERS_MOST = 6 -- other choices listed for a place
 
--- The places, in the order of the character sheet.
-local ORDER = { "INVTYPE_HEAD", "INVTYPE_NECK", "INVTYPE_SHOULDER", "INVTYPE_CLOAK", "INVTYPE_CHEST", "INVTYPE_WRIST",
-	"INVTYPE_HAND", "INVTYPE_WAIST", "INVTYPE_LEGS", "INVTYPE_FEET", "INVTYPE_FINGER", "INVTYPE_TRINKET",
-	"INVTYPE_2HWEAPON", "INVTYPE_WEAPON", "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_SHIELD",
-	"INVTYPE_HOLDABLE", "INVTYPE_RANGED", "INVTYPE_THROWN", "INVTYPE_RELIC" }
 local PLACE = { INVTYPE_ROBE = "INVTYPE_CHEST", INVTYPE_RANGEDRIGHT = "INVTYPE_RANGED" }
-local RANK = {}
-for index, place in ipairs(ORDER) do RANK[place] = index end
+
+-- The sheet: its places, as the game's character sheet lays them (shirt and tabard aside). Each: the kinds of
+-- pieces that go there, the slot worn (what it replaces), its name.
+local function Place(key, slot, kinds, name) return { key = key, slot = slot, kinds = kinds, name = name } end
+local LEFT = {
+	Place("head", 1, { "INVTYPE_HEAD" }, "INVTYPE_HEAD"), Place("neck", 2, { "INVTYPE_NECK" }, "INVTYPE_NECK"),
+	Place("shoulder", 3, { "INVTYPE_SHOULDER" }, "INVTYPE_SHOULDER"), Place("back", 15, { "INVTYPE_CLOAK" }, "INVTYPE_CLOAK"),
+	Place("chest", 5, { "INVTYPE_CHEST" }, "INVTYPE_CHEST"), Place("wrist", 9, { "INVTYPE_WRIST" }, "INVTYPE_WRIST"),
+}
+local RIGHT = {
+	Place("hand", 10, { "INVTYPE_HAND" }, "INVTYPE_HAND"), Place("waist", 6, { "INVTYPE_WAIST" }, "INVTYPE_WAIST"),
+	Place("legs", 7, { "INVTYPE_LEGS" }, "INVTYPE_LEGS"), Place("feet", 8, { "INVTYPE_FEET" }, "INVTYPE_FEET"),
+	Place("finger1", 11, { "INVTYPE_FINGER" }, "INVTYPE_FINGER"), Place("finger2", 12, { "INVTYPE_FINGER" }, "INVTYPE_FINGER"),
+	Place("trinket1", 13, { "INVTYPE_TRINKET" }, "INVTYPE_TRINKET"), Place("trinket2", 14, { "INVTYPE_TRINKET" }, "INVTYPE_TRINKET"),
+}
+local BOTTOM = {
+	Place("main", 16, { "INVTYPE_2HWEAPON", "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPON" }, "INVTYPE_WEAPONMAINHAND"),
+	Place("off", 17, { "INVTYPE_WEAPONOFFHAND", "INVTYPE_SHIELD", "INVTYPE_HOLDABLE", "INVTYPE_WEAPON" }, "INVTYPE_WEAPONOFFHAND"),
+	Place("ranged", 18, { "INVTYPE_RANGED", "INVTYPE_THROWN", "INVTYPE_RELIC" }, "INVTYPE_RANGED"),
+}
+local PLACES = {}
+for _, column in ipairs({ LEFT, RIGHT, BOTTOM }) do
+	for _, place in ipairs(column) do PLACES[#PLACES + 1] = place end
+end
+-- (a place taken by another of the same kind: the second ring, the second trinket, the other hand)
+local TWIN = { finger2 = "finger1", trinket2 = "trinket1", off = "main" }
 
 -- Kept for this character: the filters.
 local function Prefs()
 	local mine = ns.Mine()
-	mine.gear = type(mine.gear) == "table" and mine.gear or { afford = true, later = false }
-	return mine.gear
+	mine.gear = type(mine.gear) == "table" and mine.gear or {}
+	local prefs = mine.gear
+	if prefs.afford == nil then prefs.afford = true end
+	prefs.cap = tonumber(prefs.cap) or 0
+	if prefs.weapons ~= "one" and prefs.weapons ~= "two" then prefs.weapons = "both" end
+	return prefs
 end
 
 -- When the whole auction house was last looked at (for the whole account: the game counts it so).
@@ -49,13 +75,10 @@ ns.GearNextScanIn = NextScanIn
 local scan = { state = nil, read = 0, total = 0, pending = {}, byLink = {}, at = nil }
 local Judge, Draw -- (below)
 
-local function Me()
-	local name = Clean(Safe(UnitName, "player"))
-	return name
-end
+local function Me() return Clean(Safe(UnitName, "player")) end
 
--- A piece of gear, by the game's quick answer: its place, or nil (not gear, not worn).
-local function GearPlace(item)
+-- A piece of gear, by the game's quick answer: its kind (its place's), or nil (not gear, not worn).
+local function GearKind(item)
 	local _, _, _, equip, _, class = U.ItemInstant(item)
 	equip, class = Clean(equip), Clean(class)
 	if not (equip and U.EQUIP_SLOTS[equip]) then return nil end
@@ -68,7 +91,7 @@ local function Take(index)
 	local _, _, count, _, _, _, _, _, _, buyout, _, _, _, owner, _, _, itemID, hasAll = Safe(AH.GetReplicateItemInfo, index)
 	count, buyout, itemID, owner = Clean(count), Clean(buyout), Clean(itemID), Clean(owner)
 	if not (itemID and buyout and buyout > 0 and count == 1) then return end
-	if not GearPlace(itemID) then return end
+	if not GearKind(itemID) then return end
 	if owner and owner == Me() then return end
 	if not Clean(hasAll) then
 		scan.pending[#scan.pending + 1] = index
@@ -85,15 +108,13 @@ local function Take(index)
 		scan.byLink[link] = { link = link, id = itemID, buyout = buyout, offers = 1 }
 	end
 end
-ns.GearTake = Take -- (tests)
 
 local function Finish()
 	-- (the items the game did not know yet: read again once loaded, the others left out)
 	local late = scan.pending
 	scan.pending = {}
 	for _, index in ipairs(late) do
-		local itemID = select(17, Safe(AH.GetReplicateItemInfo, index))
-		if Clean(select(18, Safe(AH.GetReplicateItemInfo, index))) and Clean(itemID) then Take(index) end
+		if Clean(select(18, Safe(AH.GetReplicateItemInfo, index))) then Take(index) end
 	end
 	scan.state, scan.at = "done", time()
 	Judge()
@@ -117,8 +138,10 @@ local function ReadFrom(start)
 	C_Timer.After(0.01, function() ReadFrom(scan.read) end)
 end
 
+-- The game's answer, ours or one another addon asked (Auctionator's full scan): read all the same.
 local function Answered()
-	if scan.state ~= "asking" then return end
+	if scan.state == "reading" or scan.state == "loading" then return end
+	if scan.state ~= "asking" then ns.DB().gearScanAt = time() end
 	scan.total = Clean(Safe(AH.GetNumReplicateItems)) or 0
 	scan.state, scan.read, scan.byLink, scan.pending = "reading", 0, {}, {}
 	ReadFrom(0)
@@ -157,81 +180,108 @@ end)
 
 -- Weighed --------------------------------------------------------------------------------------------------------
 
-local rows, judged, chosenLink = {}, {}, nil
-local expanded = {} -- places opened beyond their first pieces
+local judged = {} -- each piece better than what you wear: { link, id, kind, gain, buyout, net, level, ... }
+local inBags = {} -- kind -> the biggest gain a piece of your bags brings there
 
-local function Wearing(place)
-	local slots = U.EQUIP_SLOTS[place]
-	local slot = slots and slots[1]
-	return slot and Clean(Safe(GetInventoryItemLink, "player", slot)) or nil
+local function ItemFacts(link)
+	local info = { Safe(C_Item and C_Item.GetItemInfo or GetItemInfo, link) }
+	return Clean(info[1]), Clean(info[3]), Clean(info[5]), Clean(info[10]), Clean(info[11])
 end
 
--- Each piece better than what you wear for what you play: { link, id, place, gain, buyout, net, level, offers }.
 function Judge()
 	judged = {}
 	for _, piece in pairs(scan.byLink) do
 		local gain = W.UpgradeGain and W.UpgradeGain(piece.link)
 		if gain and gain > 0 then
-			local info = { Safe(C_Item and C_Item.GetItemInfo or GetItemInfo, piece.link) }
-			local level, sell = Clean(info[5]), Clean(info[11]) or 0
-			judged[#judged + 1] = { link = piece.link, id = piece.id, place = GearPlace(piece.link) or GearPlace(piece.id), gain = gain,
-				buyout = piece.buyout, net = math.max(0, piece.buyout - sell), level = level or 1, offers = piece.offers,
-				name = Clean(info[1]) or "?", quality = Clean(info[3]) or 1, icon = Clean(info[10]) }
+			local name, quality, level, icon, sell = ItemFacts(piece.link)
+			judged[#judged + 1] = { link = piece.link, id = piece.id, kind = GearKind(piece.link) or GearKind(piece.id), gain = gain,
+				buyout = piece.buyout, net = math.max(0, piece.buyout - (sell or 0)), level = level or 1, offers = piece.offers,
+				name = name or "?", quality = quality or 1, icon = icon }
 		end
+	end
+	-- What your bags already hold, worth as much (never suggested to buy what you own better).
+	inBags = {}
+	if U.EachBagItem and W.UpgradeGain then
+		U.EachBagItem(function(_, _, info)
+			local link = Clean(info.hyperlink)
+			local kind = link and GearKind(link)
+			local gain = kind and W.UpgradeGain(link)
+			if gain and gain > (inBags[kind] or 0) then inBags[kind] = gain end
+		end)
 	end
 	if Draw then Draw() end
 end
 ns.GearJudge = function() Judge() return judged end -- (tests)
 
--- The rows shown: each place's title, its pieces (the filters applied), the marks, "more".
-local function Rows()
+local function Goes(kind, place, prefs, dual)
+	local fits = false
+	for _, each in ipairs(place.kinds) do if each == kind then fits = true end end
+	if not fits then return false end
+	-- (which weapons you want: both, one hand and the other, or two hands)
+	if place.key == "main" and prefs.weapons == "one" and kind == "INVTYPE_2HWEAPON" then return false end
+	if place.key == "main" and prefs.weapons == "two" and kind ~= "INVTYPE_2HWEAPON" then return false end
+	if place.key == "off" and prefs.weapons == "two" then return false end
+	if place.key == "off" and kind == "INVTYPE_WEAPON" and not dual then return false end
+	return true
+end
+
+-- Each place of the sheet: its piece, or why none ({ place, pick, state, note, others }).
+-- state: "pick", "bags" (better in your bags), "budget" (from a price), "level" (from a level), "none".
+local overrides = {} -- place key -> a link chosen among its other choices
+local function Picks()
 	local prefs = Prefs()
 	local money = Clean(Safe(GetMoney)) or 0
+	local most = math.huge
+	if prefs.afford then most = money end
+	if prefs.cap > 0 then most = math.min(most, prefs.cap) end
 	local level = Clean(Safe(UnitLevel, "player")) or 60
-	local byPlace = {}
-	for _, piece in ipairs(judged) do
-		local later = piece.level > level
-		if (not prefs.afford or piece.buyout <= money) and (prefs.later or not later) then
-			piece.later = later
-			byPlace[piece.place] = byPlace[piece.place] or {}
-			table.insert(byPlace[piece.place], piece)
+	local dual = Clean(Safe(_G.CanDualWield)) and true or false
+	local result, taken = {}, {}
+	for _, place in ipairs(PLACES) do
+		local list = {}
+		for _, piece in ipairs(judged) do
+			if Goes(piece.kind, place, prefs, dual) then list[#list + 1] = piece end
 		end
-	end
-	local places = {}
-	for place in pairs(byPlace) do places[#places + 1] = place end
-	table.sort(places, function(a, b) return (RANK[a] or 99) < (RANK[b] or 99) end)
-	local list = {}
-	for _, place in ipairs(places) do
-		local pieces = byPlace[place]
-		-- (what you can wear now first, then by gain)
-		table.sort(pieces, function(a, b)
-			if a.later ~= b.later then return not a.later end
+		table.sort(list, function(a, b)
 			if a.gain ~= b.gain then return a.gain > b.gain end
 			return a.buyout < b.buyout
 		end)
-		local bestGain, bestValue
-		for _, piece in ipairs(pieces) do
-			piece.bestGain, piece.bestValue = nil, nil
-			if not piece.later then
-				if not bestGain then bestGain = piece end
-				if not bestValue or piece.gain / math.max(piece.net, 1) > bestValue.gain / math.max(bestValue.net, 1) then bestValue = piece end
+		local twin = TWIN[place.key] and taken[TWIN[place.key]]
+		local buyable, over, later = {}, nil, nil
+		for _, piece in ipairs(list) do
+			-- (the twin place's piece is not offered twice: another ring, another hand)
+			local same = twin and (twin.link == piece.link or (twin.id == piece.id and place.key ~= "off"))
+			if not same then
+				if piece.level > level then
+					if not later or piece.level < later.level then later = piece end
+				elseif piece.buyout > most then
+					if not over or piece.buyout < over.buyout then over = piece end
+				else
+					buyable[#buyable + 1] = piece
+				end
 			end
 		end
-		if bestGain then bestGain.bestGain = true end
-		if bestValue then bestValue.bestValue = true end
-		list[#list + 1] = { header = true, name = _G[place] or place }
-		local shown = expanded[place] and #pieces or math.min(SHOWN_EACH, #pieces)
-		-- (the best value always shown, even past the first pieces)
-		for index, piece in ipairs(pieces) do
-			if index <= shown or piece.bestValue then list[#list + 1] = piece end
+		local entry = { place = place, others = buyable }
+		local chosen = overrides[place.key]
+		local pick = buyable[1]
+		for _, piece in ipairs(buyable) do if piece.link == chosen then pick = piece end end
+		if pick and (inBags[pick.kind] or 0) >= pick.gain then
+			entry.state, entry.note = "bags", L.GEAR_IN_BAGS
+		elseif pick then
+			entry.state, entry.pick = "pick", pick
+			taken[place.key] = pick
+		elseif over then
+			entry.state, entry.note, entry.hint = "budget", L.GEAR_FROM:format(U.Coins(over.buyout)), over
+		elseif later then
+			entry.state, entry.note, entry.hint = "level", L.GEAR_FROM_LEVEL:format(later.level), later
+		else
+			entry.state, entry.note = "none", L.GEAR_NOTHING_BETTER
 		end
-		local hidden = 0
-		for index, piece in ipairs(pieces) do if index > shown and not piece.bestValue then hidden = hidden + 1 end end
-		if hidden > 0 then list[#list + 1] = { more = place, count = hidden, name = L.GEAR_MORE:format(hidden) } end
+		result[place.key] = entry
 	end
-	return list
+	return result
 end
-ns.GearRows = Rows -- (tests)
+ns.GearPicks = Picks -- (tests)
 
 -- Buying --------------------------------------------------------------------------------------------------------
 
@@ -258,12 +308,18 @@ local function Buy(piece)
 	if piece.buyout > (Clean(Safe(GetMoney)) or 0) then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(piece.buyout))) end
 	local key = Safe(AH.MakeItemKey, piece.id)
 	if not key then return end
-	buying = { piece = piece, key = key, at = GetTime() }
+	buying = { piece = piece, key = key }
 	local order = Enum.AuctionHouseSortOrder
 	Safe(AH.SendSearchQuery, key, { { sortOrder = order.Price, reverseSort = false } }, true)
 	if Draw then Draw() end
 	-- (no answer: let go)
-	C_Timer.After(8, function() if buying and buying.piece == piece then buying = nil; W.Print(L.GEAR_NO_ANSWER); if Draw then Draw() end end end)
+	C_Timer.After(8, function()
+		if buying and buying.piece == piece then
+			buying = nil
+			W.Print(L.GEAR_NO_ANSWER)
+			if Draw then Draw() end
+		end
+	end)
 end
 ns.GearBuy = Buy -- (tests)
 
@@ -272,7 +328,6 @@ local function Forget(piece)
 		if each == piece then table.remove(judged, index) break end
 	end
 	scan.byLink[piece.link] = nil
-	if chosenLink == piece.link then chosenLink = nil end
 end
 
 ns.Listen("ITEM_SEARCH_RESULTS_UPDATED", function(key)
@@ -297,9 +352,9 @@ ns.Listen("ITEM_SEARCH_RESULTS_UPDATED", function(key)
 		if Draw then Draw() end
 		return
 	end
+	if best.buyout > (Clean(Safe(GetMoney)) or 0) then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(best.buyout))) end
 	local words = L.GEAR_CONFIRM:format(piece.link, U.Coins(best.buyout), ns.GearPercent(piece.gain))
 	if best.buyout > piece.buyout then words = L.GEAR_PRICE_MOVED:format(U.Coins(piece.buyout), U.Coins(best.buyout)) .. "\n" .. words end
-	if best.buyout > (Clean(Safe(GetMoney)) or 0) then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(best.buyout))) end
 	Skin.Ask(words, function()
 		bidding = piece
 		Safe(AH.PlaceBid, best.id, best.buyout)
@@ -327,98 +382,204 @@ end
 
 -- The page -------------------------------------------------------------------------------------------------------
 
-local list, detail = nil, {}
+local page, detail, cards, model = nil, {}, {}, nil
+local chosenPlace = "head"
+local picks = {}
 
-local function Visible() return list ~= nil and list:IsVisible() end
+local function Visible() return page ~= nil and page:IsVisible() end
 
 local function Status()
 	if scan.state == "asking" then return L.GEAR_ASKING end
 	if scan.state == "reading" then return L.GEAR_READING:format(math.floor(scan.read / math.max(scan.total, 1) * 100)) end
 	if scan.state == "loading" then return L.GEAR_LOADING end
+	local wait = NextScanIn()
 	if scan.at then
 		local ago = math.floor((time() - scan.at) / 60)
-		return L.GEAR_SCANNED:format(ago, #judged)
+		if wait > 0 then return L.GEAR_SCANNED_WAIT:format(ago, math.ceil(wait / 60)) end
+		return L.GEAR_SCANNED:format(ago)
 	end
-	local wait = NextScanIn()
 	if wait > 0 then return L.GEAR_WAIT:format(math.ceil(wait / 60)) end
 	return L.GEAR_READY
 end
 
-local function Chosen()
-	for _, piece in ipairs(judged) do if piece.link == chosenLink then return piece end end
+local function Worn(place) return Clean(Safe(GetInventoryItemLink, "player", place.slot)) end
+
+-- Your character on the model: as you are, or wearing a piece while the pointer is over it. The character is
+-- loaded once (as the page shows); a piece is only put on and taken off, never the whole model again (it would
+-- blink). Going from one piece to the next, the undressing waits a moment: the next piece comes in its place.
+local dressed, undressing = nil, nil
+local function Load()
+	if not model then return end
+	dressed = nil
+	pcall(function() model:SetUnit("player") end)
+end
+local function Dress(link)
+	if not model or link == dressed then return end
+	if not link then
+		local mine = {}
+		undressing = mine
+		C_Timer.After(0.08, function()
+			if undressing ~= mine then return end
+			undressing, dressed = nil, nil
+			pcall(function() model:Dress() end)
+		end)
+		return
+	end
+	undressing = nil
+	pcall(function()
+		-- (another piece of the same place put on over the last one; one of another place: the last taken off first)
+		if dressed then model:Dress() end
+		model:TryOn(link)
+	end)
+	dressed = link
+end
+
+-- The piece shown for the place chosen (its pick, or the one chosen among its other choices).
+local function Shown()
+	local entry = picks[chosenPlace]
+	return entry and entry.pick, entry
+end
+
+local function DrawCard(card)
+	local entry = picks[card.place.key]
+	local pick = entry and entry.pick
+	local worn = Worn(card.place)
+	local icon = pick and pick.icon or (worn and Clean(select(5, U.ItemInstant(worn))))
+	card.icon:Set(icon, pick and pick.quality or 1)
+	card.icon.texture:SetDesaturated(pick == nil)
+	card.icon:SetAlpha(pick and 1 or 0.45)
+	card.badge:SetText(pick and ns.GearPercent(pick.gain) or "")
+	card.badgeGround:SetShown(pick ~= nil)
+	card.title:SetText(pick and pick.name or _G[card.place.name] or "")
+	if pick then Skin.Quality(card.title, pick.quality) else card.title:SetTextColor(Skin.RGB("muted")) end
+	card.sub:SetText(pick and U.Coins(pick.buyout) or (entry and entry.note) or "")
+	card.sub:SetTextColor(Skin.RGB(pick and "soft" or (entry and entry.state == "bags") and "good" or "muted"))
+	card.chosen:SetShown(card.place.key == chosenPlace)
 end
 
 local function DrawDetail()
-	if not detail.frame then return end
-	local piece = Chosen()
-	detail.frame:SetShown(piece ~= nil)
-	detail.pick:SetShown(piece == nil)
-	if not piece then return end
-	detail.icon:Set(piece.icon, piece.quality)
-	detail.name:SetText(piece.name)
-	Skin.Quality(detail.name, piece.quality)
-	detail.place:SetText(_G[piece.place] or "")
-	local worn = Wearing(piece.place)
-	detail.gain.value:SetText(Skin.Colorize(ns.GearPercent(piece.gain), "good"))
+	local pick, entry = Shown()
+	local place = entry and entry.place
+	detail.caps:SetText(place and (_G[place.name] or place.name) or "")
+	detail.frame:SetShown(pick ~= nil)
+	detail.why:SetShown(pick == nil)
+	if not pick then
+		detail.why:SetText(not scan.at and (W.UpgradeGain and L.GEAR_EMPTY or L.GEAR_NEEDS_WANDERER)
+			or (entry and entry.note and L.GEAR_WHY:format(entry.note)) or L.GEAR_PICK)
+		detail.othersCaps:Hide()
+		for _, row in ipairs(detail.others) do row:Hide() end
+		return
+	end
+	detail.icon:Set(pick.icon, pick.quality)
+	detail.name:SetText(pick.name)
+	Skin.Quality(detail.name, pick.quality)
+	local worn = Worn(place)
+	detail.gain.value:SetText(Skin.Colorize(ns.GearPercent(pick.gain), "good"))
 	detail.worn.value:SetText(worn and (U.ItemInfo(worn) or worn) or L.GEAR_NOTHING_WORN)
-	detail.price.value:SetText(U.Coins(piece.buyout))
-	detail.back.value:SetText(U.Coins(piece.buyout - piece.net))
-	detail.net.value:SetText(U.Coins(piece.net))
-	detail.level.value:SetText(piece.later and Skin.Colorize(tostring(piece.level), "bad") or tostring(piece.level))
-	local marks = {}
-	if piece.bestGain then marks[#marks + 1] = L.GEAR_BEST_GAIN end
-	if piece.bestValue then marks[#marks + 1] = L.GEAR_BEST_VALUE end
-	detail.marks:SetText(table.concat(marks, U.SEPARATOR or "  ·  "))
-	detail.buy:SetEnabled(not piece.later and not buying and not bidding and ns.AtAuction())
+	detail.level.value:SetText(tostring(pick.level))
+	detail.price.value:SetText(U.Coins(pick.buyout))
+	detail.back.value:SetText(U.Coins(pick.buyout - pick.net))
+	detail.net.value:SetText(U.Coins(pick.net))
+	detail.buy:SetEnabled(not buying and not bidding and ns.AtAuction())
+	-- The other choices for this place, the shown one in gold.
+	local others = entry.others or {}
+	detail.othersCaps:SetShown(others[2] ~= nil)
+	for index, row in ipairs(detail.others) do
+		local piece = others[index]
+		row.piece = piece
+		row:SetShown(piece ~= nil and others[2] ~= nil)
+		if piece then
+			row.name:SetText(piece.name)
+			Skin.Quality(row.name, piece.quality)
+			row.gain:SetText(ns.GearPercent(piece.gain))
+			row.price:SetText(U.Coins(piece.buyout))
+			row.mark:SetShown(piece == pick)
+		end
+	end
 end
 
 function Draw()
 	if not Visible() then return end
-	rows = Rows()
-	local offset = list:Clamp(#rows)
-	for index, row in ipairs(list.rows) do
-		local entry = rows[index + offset]
-		local values, chip, tone
-		if entry and not entry.header and not entry.more then
-			values = { gain = Skin.Colorize(ns.GearPercent(entry.gain), entry.later and "muted" or "good"), price = U.Coins(entry.buyout),
-				net = U.Coins(entry.net) }
-			if entry.later then chip, tone = L.GEAR_LATER:format(entry.level), "grey"
-			elseif entry.bestGain and entry.bestValue then chip, tone = L.GEAR_BEST_BOTH, "gold"
-			elseif entry.bestGain then chip, tone = L.GEAR_BEST_GAIN, "green"
-			elseif entry.bestValue then chip, tone = L.GEAR_BEST_VALUE, "gold" end
-		elseif entry and entry.more then
-			values = {}
-			entry.color = Skin.COLORS.muted
-		end
-		row:Fill(entry, entry ~= nil and entry.link ~= nil and entry.link == chosenLink, values, chip, tone)
-	end
-	local empty = #rows == 0
-	list.empty:SetShown(empty)
-	if empty then
-		list.empty:SetText(scan.at and L.GEAR_NONE or (W.UpgradeGain and L.GEAR_EMPTY or L.GEAR_NEEDS_WANDERER))
-	end
+	picks = Picks()
+	for _, card in ipairs(cards) do DrawCard(card) end
 	detail.status:SetText(Status())
 	local busy = scan.state == "asking" or scan.state == "reading" or scan.state == "loading"
 	detail.scan:SetEnabled(not busy and NextScanIn() == 0 and ns.AtAuction())
 	if detail.spec then detail.spec:Refresh() end
+	if detail.weapons then detail.weapons:Refresh() end
 	DrawDetail()
 end
 ns.GearDraw = function() if Draw then Draw() end end
 
-local function Click(entry)
-	if not entry then return end
-	if entry.more then
-		expanded[entry.more] = true
-		return Draw()
+-- A place of the sheet: the piece's square (its gain on it), its name, its price or why there is none. On the
+-- left column the words stand right of the square, on the right column left of it, as on the game's sheet.
+local function Card(parent, place, mirrored)
+	local card = CreateFrame("Button", nil, parent)
+	card:SetSize(CARD_W, CARD_H)
+	card.place = place
+	card.chosen = card:CreateTexture(nil, "BACKGROUND")
+	card.chosen:SetAllPoints()
+	local gold = Skin.COLORS.gold
+	card.chosen:SetColorTexture(gold[1], gold[2], gold[3], 0.14)
+	card.hover = card:CreateTexture(nil, "HIGHLIGHT")
+	card.hover:SetAllPoints()
+	card.hover:SetColorTexture(1, 1, 1, 0.06)
+	card.icon = Skin.Icon(card, CARD_H - 4)
+	card.icon:SetPoint(mirrored and "RIGHT" or "LEFT", mirrored and -2 or 2, 0)
+	card.badgeGround = card:CreateTexture(nil, "OVERLAY", nil, 1)
+	card.badgeGround:SetColorTexture(0, 0, 0, 0.7)
+	card.badgeGround:SetPoint("BOTTOMLEFT", card.icon, "BOTTOMLEFT", 1, 1)
+	card.badgeGround:SetPoint("BOTTOMRIGHT", card.icon, "BOTTOMRIGHT", -1, 1)
+	card.badgeGround:SetHeight(12)
+	card.badge = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	card.badge:SetDrawLayer("OVERLAY", 2)
+	card.badge:SetPoint("BOTTOM", card.icon, "BOTTOM", 0, 2)
+	card.badge:SetTextColor(Skin.RGB("good"))
+	card.title = Skin.Text(card, "GameTooltipText", "text")
+	card.sub = Skin.Text(card, "GameTooltipTextSmall", "soft")
+	for _, text in ipairs({ card.title, card.sub }) do
+		if text.SetWordWrap then text:SetWordWrap(false) end
+		text:SetJustifyH(mirrored and "RIGHT" or "LEFT")
+		text:SetWidth(CARD_W - CARD_H - 8)
 	end
-	if entry.header then return end
-	chosenLink = entry.link
-	Draw()
+	if mirrored then
+		card.title:SetPoint("TOPRIGHT", card.icon, "TOPLEFT", -6, -3)
+		card.sub:SetPoint("BOTTOMRIGHT", card.icon, "BOTTOMLEFT", -6, 3)
+	else
+		card.title:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 6, -3)
+		card.sub:SetPoint("BOTTOMLEFT", card.icon, "BOTTOMRIGHT", 6, 3)
+	end
+	card:SetScript("OnClick", function(self)
+		Skin.Play("click")
+		chosenPlace = self.place.key
+		Draw()
+	end)
+	card:SetScript("OnEnter", function(self)
+		local entry = picks[self.place.key]
+		local pick = entry and entry.pick
+		GameTooltip:SetOwner(self, mirrored and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
+		if pick then
+			GameTooltip:SetHyperlink(pick.link)
+			Dress(pick.link)
+		else
+			GameTooltip:SetText(_G[self.place.name] or "", Skin.RGB("gold"))
+			if entry and entry.note then GameTooltip:AddLine(entry.note, Skin.RGB("soft")) end
+		end
+		GameTooltip:Show()
+	end)
+	card:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+		Dress(nil)
+	end)
+	card:SetFrameLevel(parent:GetFrameLevel() + 3)
+	cards[#cards + 1] = card
+	return card
 end
 
-local function Build(page)
-	-- At the top: what you play (Wanderer's own choice, the same as its tooltips and bag arrows), the filters,
-	-- the look and where it stands.
+local function Build(built)
+	page = built
+	-- At the top: what you play (Wanderer's own choice, the same as its tooltips and bag arrows), the weapons
+	-- wanted, a price ceiling, the gold you carry; the look and where it stands.
 	local forCaps = Skin.Caps(page, L.GEAR_FOR)
 	forCaps:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -14)
 	detail.spec = Skin.Dropdown(page, function()
@@ -427,93 +588,164 @@ local function Build(page)
 		return choices
 	end, function() return W.PlayChoice and W.PlayChoice() or nil end, function(id)
 		if W.PlayChoice then W.PlayChoice(id) end
-		-- (Wanderer weighs again a moment later: the list follows)
+		-- (Wanderer weighs again a moment later: the sheet follows)
 		C_Timer.After(0.4, Judge)
-	end, L.GEAR_FOR_TALENTS, 200, 260, L.GEAR_FOR_DESC)
-	detail.spec:SetPoint("LEFT", forCaps, "RIGHT", 10, 0)
-	local afford = Skin.Check(page, L.GEAR_AFFORD, function() return Prefs().afford end, function(on)
-		Prefs().afford = on
+	end, L.GEAR_FOR_TALENTS, 170, 240, L.GEAR_FOR_DESC)
+	detail.spec:SetPoint("LEFT", forCaps, "RIGHT", 8, 0)
+	local weaponsCaps = Skin.Caps(page, L.GEAR_WEAPONS)
+	weaponsCaps:SetPoint("LEFT", detail.spec, "RIGHT", 16, 0)
+	detail.weapons = Skin.Dropdown(page, function()
+		return { { id = "both", label = L.GEAR_WEAPONS_BOTH }, { id = "one", label = L.GEAR_WEAPONS_ONE }, { id = "two", label = L.GEAR_WEAPONS_TWO } }
+	end, function() return Prefs().weapons end, function(id)
+		Prefs().weapons = id
+		overrides = {}
 		Draw()
-	end, L.GEAR_AFFORD_DESC)
-	afford:SetPoint("LEFT", detail.spec, "RIGHT", 18, 0)
-	local later = Skin.Check(page, L.GEAR_LATER_TOO, function() return Prefs().later end, function(on)
-		Prefs().later = on
-		Draw()
-	end, L.GEAR_LATER_DESC)
-	later:SetPoint("LEFT", afford, "RIGHT", 18, 0)
+	end, nil, 130, 200, L.GEAR_WEAPONS_DESC)
+	detail.weapons:SetPoint("LEFT", weaponsCaps, "RIGHT", 8, 0)
 	detail.scan = Skin.Button(page, L.GEAR_SCAN, Scan, "main", 140)
 	detail.scan:SetHeight(32)
 	detail.scan:SetPoint("TOPRIGHT")
 	Skin.Tooltip(detail.scan, L.GEAR_SCAN_DESC, "ANCHOR_BOTTOM")
 	detail.status = Skin.Text(page, "GameTooltipTextSmall", "muted")
 	detail.status:SetPoint("TOPRIGHT", detail.scan, "BOTTOMRIGHT", 0, -4)
-	list = Skin.Table(page, {
-		nameTitle = L.COL_ITEM, width = LIST_WIDTH, rows = 14, onClick = Click, onDraw = Draw,
-		columns = {
-			{ key = "gain", title = L.GEAR_COL_GAIN, width = 70 },
-			{ key = "price", title = L.COL_PRICE, width = 100 },
-			{ key = "net", title = L.GEAR_COL_NET, width = 100 },
-		},
-	})
-	list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -64)
-	-- On the right: the piece chosen.
-	local frame = Skin.Panel(page)
-	frame:SetPoint("TOPLEFT", list, "TOPRIGHT", ns.GAP, 0)
-	frame:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
-	detail.pick = Skin.Text(page, "GameTooltipText", "muted")
-	detail.pick:SetPoint("CENTER", frame, "CENTER")
-	detail.pick:SetWidth(300)
-	detail.pick:SetText(L.GEAR_PICK)
-	local inner = CreateFrame("Frame", nil, frame)
-	inner:SetPoint("TOPLEFT", 14, -14)
-	inner:SetPoint("BOTTOMRIGHT", -14, 14)
+	-- Second line: the ceiling, the gold you carry.
+	local capCaps = Skin.Caps(page, L.GEAR_CAP)
+	capCaps:SetPoint("TOPLEFT", forCaps, "BOTTOMLEFT", 0, -22)
+	detail.cap = Skin.Money(page, function(copper, typed)
+		if not typed then return end
+		Prefs().cap = math.max(0, copper or 0)
+		overrides = {}
+		Draw()
+	end, { width = 170, tip = L.GEAR_CAP_DESC })
+	detail.cap:SetPoint("LEFT", capCaps, "RIGHT", 8, 0)
+	detail.cap:ShowCopper(false)
+	local afford = Skin.Check(page, L.GEAR_AFFORD, function() return Prefs().afford end, function(on)
+		Prefs().afford = on
+		overrides = {}
+		Draw()
+	end, L.GEAR_AFFORD_DESC)
+	afford:SetPoint("LEFT", detail.cap, "RIGHT", 16, 0)
+	-- The sheet: two columns of places, your character between them, the hands below.
+	local doll = Skin.Panel(page)
+	doll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -86)
+	doll:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
+	doll:SetWidth(DOLL_W)
+	local ok, made = pcall(CreateFrame, "DressUpModel", nil, doll)
+	if ok and made then
+		model = made
+		model:SetFrameLevel(doll:GetFrameLevel() + 1)
+		model:SetPoint("TOPLEFT", doll, "TOPLEFT", CARD_W + 20, -10)
+		model:SetPoint("BOTTOMRIGHT", doll, "BOTTOMRIGHT", -(CARD_W + 20), CARD_H + 24)
+	end
+	for index, place in ipairs(LEFT) do
+		Card(doll, place, false):SetPoint("TOPLEFT", doll, "TOPLEFT", 8, -8 - (index - 1) * (CARD_H + CARD_GAP))
+	end
+	for index, place in ipairs(RIGHT) do
+		Card(doll, place, true):SetPoint("TOPRIGHT", doll, "TOPRIGHT", -8, -8 - (index - 1) * (CARD_H + CARD_GAP))
+	end
+	local bottomWidth = #BOTTOM * CARD_W + (#BOTTOM - 1) * CARD_GAP
+	for index, place in ipairs(BOTTOM) do
+		Card(doll, place, false):SetPoint("BOTTOMLEFT", doll, "BOTTOM", -bottomWidth / 2 + (index - 1) * (CARD_W + CARD_GAP), 8)
+	end
+	-- On the right: the place chosen, its piece, the other choices.
+	local side = Skin.Panel(page)
+	side:SetPoint("TOPLEFT", doll, "TOPRIGHT", ns.GAP, 0)
+	side:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+	detail.caps = Skin.Caps(side, "")
+	detail.caps:SetPoint("TOPLEFT", side, "TOPLEFT", 14, -12)
+	detail.why = Skin.Text(side, "GameTooltipText", "muted")
+	detail.why:SetPoint("TOPLEFT", detail.caps, "BOTTOMLEFT", 0, -14)
+	detail.why:SetPoint("RIGHT", side, "RIGHT", -14, 0)
+	detail.why:SetJustifyH("LEFT")
+	local inner = CreateFrame("Frame", nil, side)
+	inner:SetPoint("TOPLEFT", detail.caps, "BOTTOMLEFT", 0, -10)
+	inner:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", -14, 14)
 	detail.frame = inner
 	detail.icon = Skin.Icon(inner, 40)
 	detail.icon:SetPoint("TOPLEFT")
 	detail.icon:EnableMouse(true)
 	detail.icon:SetScript("OnEnter", function(self)
-		local piece = Chosen()
-		if not piece then return end
+		local pick = Shown()
+		if not pick then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetHyperlink(piece.link)
+		GameTooltip:SetHyperlink(pick.link)
 		GameTooltip:Show()
+		Dress(pick.link)
 	end)
-	detail.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	detail.icon:SetScript("OnLeave", function() GameTooltip:Hide() Dress(nil) end)
 	detail.name = W.Skin.CreateText(inner, "GameFontNormalLarge")
-	detail.name:SetPoint("TOPLEFT", detail.icon, "TOPRIGHT", 10, -2)
+	detail.name:SetPoint("LEFT", detail.icon, "RIGHT", 10, 0)
 	detail.name:SetPoint("RIGHT", inner, "RIGHT", 0, 0)
 	detail.name:SetJustifyH("LEFT")
-	detail.place = Skin.Text(inner, "GameTooltipTextSmall", "muted")
-	detail.place:SetPoint("TOPLEFT", detail.name, "BOTTOMLEFT", 0, -4)
-	detail.marks = Skin.Text(inner, "GameTooltipTextSmall", "gold")
-	detail.marks:SetPoint("TOPLEFT", detail.icon, "BOTTOMLEFT", 0, -10)
-	local function Line(anchor, label, big)
+	local function Line(anchor, label, big, gap)
 		local line = Skin.SummaryLine(inner, anchor, label, big)
 		line:ClearAllPoints()
-		line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
+		line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -(gap or 6))
 		line:SetPoint("RIGHT", inner, "RIGHT", 0, 0)
 		return line
 	end
-	detail.gain = Line(detail.marks, L.GEAR_GAIN_LINE, true)
+	detail.gain = Line(detail.icon, L.GEAR_GAIN_LINE, true, 12)
 	detail.worn = Line(detail.gain, L.GEAR_WORN)
 	detail.level = Line(detail.worn, L.GEAR_LEVEL)
 	detail.price = Line(detail.level, L.GEAR_PRICE)
 	detail.back = Line(detail.price, L.GEAR_BACK)
 	detail.net = Line(detail.back, L.GEAR_NET_LINE)
-	local why = Skin.Text(inner, "GameTooltipTextSmall", "muted")
-	why:SetPoint("TOPLEFT", detail.net, "BOTTOMLEFT", 0, -14)
-	why:SetPoint("RIGHT", inner, "RIGHT", 0, 0)
-	why:SetJustifyH("LEFT")
-	why:SetText(L.GEAR_HOW)
-	detail.buy = Skin.Button(inner, L.BUY, function() Buy(Chosen()) end, "main", 150)
+	detail.othersCaps = Skin.Caps(inner, L.GEAR_OTHERS)
+	detail.othersCaps:SetPoint("TOPLEFT", detail.net, "BOTTOMLEFT", 0, -16)
+	detail.others = {}
+	for index = 1, OTHERS_MOST do
+		local row = CreateFrame("Button", nil, inner)
+		row:SetHeight(20)
+		row:SetPoint("TOPLEFT", detail.othersCaps, "BOTTOMLEFT", 0, -4 - (index - 1) * 21)
+		row:SetPoint("RIGHT", inner, "RIGHT", 0, 0)
+		local hover = row:CreateTexture(nil, "HIGHLIGHT")
+		hover:SetAllPoints()
+		hover:SetColorTexture(1, 1, 1, 0.06)
+		row.mark = row:CreateTexture(nil, "BACKGROUND")
+		row.mark:SetAllPoints()
+		local gold = Skin.COLORS.gold
+		row.mark:SetColorTexture(gold[1], gold[2], gold[3], 0.14)
+		row.price = Skin.Text(row, "GameTooltipTextSmall", "soft")
+		row.price:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+		row.gain = Skin.Text(row, "GameTooltipTextSmall", "good")
+		row.gain:SetPoint("RIGHT", row, "RIGHT", -96, 0)
+		row.name = Skin.Text(row, "GameTooltipTextSmall", "text")
+		row.name:SetPoint("LEFT", row, "LEFT", 4, 0)
+		row.name:SetPoint("RIGHT", row.gain, "LEFT", -8, 0)
+		row.name:SetJustifyH("LEFT")
+		if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+		row:SetScript("OnClick", function(self)
+			if not self.piece then return end
+			Skin.Play("click")
+			overrides[chosenPlace] = self.piece.link
+			Draw()
+		end)
+		row:SetScript("OnEnter", function(self)
+			if not self.piece then return end
+			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+			GameTooltip:SetHyperlink(self.piece.link)
+			GameTooltip:Show()
+			Dress(self.piece.link)
+		end)
+		row:SetScript("OnLeave", function() GameTooltip:Hide() Dress(nil) end)
+		detail.others[index] = row
+	end
+	detail.buy = Skin.Button(inner, L.BUY, function() Buy((Shown())) end, "main", 150)
 	detail.buy:SetHeight(36)
 	detail.buy:SetPoint("BOTTOMRIGHT")
-	function page:Fit(height) list:Fit(height - 64) end
-	DrawDetail()
+	local how = Skin.Text(inner, "GameTooltipTextSmall", "muted")
+	how:SetPoint("BOTTOMLEFT", inner, "BOTTOMLEFT", 0, 0)
+	how:SetPoint("RIGHT", detail.buy, "LEFT", -12, 0)
+	how:SetJustifyH("LEFT")
+	how:SetText(L.GEAR_HOW)
+	function page:Fit() end
+	Load()
 end
 
-local function Shown()
-	list.offset = 0
+local function OnShow()
+	local prefs = Prefs()
+	if detail.cap then detail.cap:Set(prefs.cap) end
+	Load()
 	if scan.at then Judge() else Draw() end
 end
 
@@ -523,24 +755,27 @@ local function Closed()
 	if scan.state == "asking" or scan.state == "reading" or scan.state == "loading" then scan.state = nil end
 end
 
--- (the pieces worth it now beside the tab)
+-- (the places with a piece worth buying, beside the tab)
 local function Badge()
 	local count = 0
-	for _, piece in ipairs(judged) do if not piece.later and piece.bestGain then count = count + 1 end end
+	for _, entry in pairs(picks) do if entry.pick then count = count + 1 end end
 	return count > 0 and count or nil
 end
 
-ns.AddPage("gear", L.GEAR, Build, Shown, Closed, Badge, "green")
+ns.AddPage("gear", L.GEAR, Build, OnShow, Closed, Badge, "green")
 ns.PageHelp("gear", L.HELP_GEAR, L.HELP_GEAR)
 
--- Other gear worn, your level: weighed again.
+-- Other gear worn, your level, your bags: weighed again.
 ns.AtStart(function()
 	local events = CreateFrame("Frame")
-	pcall(events.RegisterEvent, events, "PLAYER_EQUIPMENT_CHANGED")
-	pcall(events.RegisterEvent, events, "PLAYER_LEVEL_UP")
-	events:SetScript("OnEvent", function() if scan.at then C_Timer.After(0.5, Judge) end end)
+	for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "BAG_UPDATE_DELAYED" }) do
+		pcall(events.RegisterEvent, events, event)
+	end
+	local later = U.Debounce and U.Debounce(0.5, function() if scan.at then Judge() end end) or function() end
+	events:SetScript("OnEvent", function() later() end)
 end)
 
--- (tests: the look's state)
+-- (tests)
 function ns.GearState() return scan end
-function ns.GearChoose(link) chosenLink = link; Draw() end
+function ns.GearChoosePlace(key) chosenPlace = key; Draw() end
+function ns.GearShown() return (Shown()) end

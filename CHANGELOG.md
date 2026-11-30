@@ -1,7 +1,7 @@
 # Wanderer Auction 1.3.14
 
 ### Added
-- Gear tab: one look at the whole auction house (the game allows it every 15 minutes), then the gear better than yours for what you play, by place, the best first. What you play is Wanderer's own choice (the same as its tooltips and bag arrows), chosen at the top; another choice weighs the list again at once. In each place the best gain and the best value; the price and what it costs in the end. Filters: what I can pay, for later levels. Buy checks the price first and asks.
+- Gear tab, laid out as your character sheet: one look at the whole auction house (the game allows it every 15 minutes; a look another addon asked is read too), then each place shows one piece, the biggest gain you can buy for what you play, its gain on its icon and its price. A place without one says why: nothing better on sale, from what price, from what level, or better already in your bags. Click a place for its piece, what it replaces, what it costs in the end and the other choices; the pointer over a piece dresses your character in it. What you play is Wanderer's own choice, chosen at the top; filters for the weapons wanted (all, one hand and off hand, two hands), a price ceiling and the gold you carry. Buy checks the price first and asks.
 
 # Wanderer Auction 1.3.13
 
