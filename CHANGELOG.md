@@ -1,14 +1,9 @@
-# Wanderer Auction 1.3.14
-
-### New
-- Gear: a new tab that reads the whole auction house at once (the game allows it every 15 minutes) and shows, on your character's sheet, the piece worth buying for each place: the best value or the biggest gain, your choice, for what you play (the same choice as Wanderer's tooltips).
-- Each place shows the gain on its icon and the price below; a place without one says why. Click it: the piece, what it replaces, what it costs once a merchant takes back the old one, and the other choices. The pointer over a piece dresses your character in it.
-- Filters: what you can pay with the gold you carry, and a price ceiling. Two pieces of the same gain are told apart by what they are worth for you, always in the same order.
-- A piece with a variant (of the Bear, of the Eagle...) is named with its variant and its own price.
-- The results stay after closing the window or reloading.
-- WoW Forever lets no addon buy: Buy opens that very piece in the game's own window, where you buy it.
+# Wanderer Auction 1.3.15
 
 ### Fixed
-- Your character's 3D model no longer shows through a window in front of it.
+- Gear: the button said it opens the piece in the game's window, which is not what it does. It gives the piece as a link in the chat and shows the game's own window untouched; Shift+click on that link makes the game look the piece up in its window, where you buy it.
+- Buying and bidding (Buy and Good deals tabs, your bids): each call to the game is made right in your click. When the game refuses a purchase made from Wanderer, you are told once, the refusal is kept for the account, and the buy buttons become "Buy in the game's window": the item as a link in the chat and the game's window to buy it yourself. Nothing fails silently.
+- New command /wauction buy: tells whether purchases are made from Wanderer or in the game's window; /wauction buy retry tries from Wanderer again.
 
-Needs Wanderer 1.4.112.
+### New
+- The shopping list has a new section, Usual rebuys: what Wanderer learned you buy again and again at merchants (it needs the Wanderer update that comes with it), with the usual count and what you carry. Click one to forget it or add it to your shopping list (always on you, bought on arrival if you chose that). Nothing more is bought by itself; without learned provisions the section does not appear.
