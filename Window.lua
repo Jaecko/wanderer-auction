@@ -532,7 +532,9 @@ function ns.Init()
 	end)
 	-- Your shopping list bought here (its purchase on arrival, this character's choice): Wanderer's provisions
 	-- leave it to us then; that choice off, they restock it as before.
-	W.AddBuyRule(function(id) return ns.On() and ns.AutoBuy() and ns.Shopping()[id] ~= nil end)
+	if W.AddBuyRule then
+		W.AddBuyRule(function(id) return ns.On() and ns.AutoBuy() and ns.Shopping()[id] ~= nil end)
+	end
 	-- What Auction made junk, uncommon or better: never sold at a merchant without your click.
 	W.AddJunkRule(ns.JunkRule)
 	W.RegisterExtension({
