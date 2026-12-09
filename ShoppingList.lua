@@ -5,6 +5,8 @@ local L = ns.L
 -- A click opens its card (ShoppingCard.lua, as on the auction house's page: taken off there), a Shift+click on
 -- an item adds it (how many asked). At the auction house, a button searches them all there. Opened from the
 -- bags' heading (Wanderer Bags), a tab on the merchant's window, Wanderer's menu, a key of yours or /wauction.
+-- Under it, "Usual rebuys": what Wanderer learned you buy again and again at merchants (its provisions, API 24),
+-- to read, forget, or add to the list (then bought on arrival, as any line of it). Nothing more is bought.
 
 local W = Wanderer
 local U = W and W.Util
@@ -17,6 +19,13 @@ local window, list, rows = nil, nil, {}
 local tab -- the merchant's side tab
 
 local Carried = U.ItemCount
+
+-- What Wanderer learned for this character (a Wanderer of API 24 or later; none: nothing shown).
+local function Provisions()
+	if (W.API or 1) < 24 or not W.Provisions then return {} end
+	local ok, found = pcall(W.Provisions)
+	return ok and type(found) == "table" and found or {}
+end
 
 -- How many items the list still lacks (those you carry enough of are leaving it).
 function ns.ShoppingLack()
@@ -33,7 +42,9 @@ local function Draw()
 	for index, row in ipairs(list.rows) do
 		local entry = rows[index + offset]
 		local values
-		if entry then
+		if entry and entry.provision then
+			values = { what = L.PROV_WHAT, have = ns.HaveWant(entry.have, entry.want) }
+		elseif entry and not entry.header then
 			values = {
 				what = ns.ShoppingWhat(entry),
 				have = ns.HaveWant(entry.have, entry.want),
@@ -41,7 +52,8 @@ local function Draw()
 		end
 		-- (always on you: its chip, gold; sold by a merchant: his price beside it)
 		local chip = entry and entry.keep and L.CHIP_KEEP or nil
-		local merchant = entry and ns.MerchantPrice and ns.MerchantPrice(entry.id)
+		local merchant = entry and not entry.provision and not entry.header and ns.MerchantPrice and ns.MerchantPrice(entry.id)
+		if entry and entry.provision then chip = entry.onList and L.PROV_ON_LIST or nil end
 		if merchant then
 			local words = L.CHIP_AT_MERCHANT:format(U.Coins(merchant))
 			chip = chip and (chip .. U.SEPARATOR .. words) or words
@@ -51,10 +63,44 @@ local function Draw()
 	list.empty:SetShown(#rows == 0)
 end
 
+-- The list's rows, then (when Wanderer learned some) its "Usual rebuys" section: title, then one line each.
 local function Gather()
 	rows = ns.ShoppingRows()
+	local learned = Provisions()
+	if learned[1] then
+		local wanted = ns.Shopping()
+		rows[#rows + 1] = { header = L.PROV_HEADER }
+		for _, item in ipairs(learned) do
+			rows[#rows + 1] = { id = item.id, name = item.name, provision = true, want = item.usual, have = item.have,
+				quality = U.ItemQuality(item.id) or 1, icon = U.ItemIcon(item.id), onList = wanted[item.id] ~= nil,
+				tip = L.PROV_TIP }
+		end
+	end
+	-- (the short explanation under the table only while the section is there)
+	if window and window.provNote and window.provNote:IsShown() ~= (learned[1] ~= nil) then
+		window.provNote:SetShown(learned[1] ~= nil)
+		window.fit()
+	end
 	Draw()
 end
+
+-- A usual rebuy, clicked: forget it, or add it to the list (its usual count, always on you: bought on arrival
+-- when that is on, as the player chose; never otherwise).
+local function ProvisionMenu(owner, entry)
+	U.Menu(owner, function(_, root)
+		root:CreateTitle(entry.name)
+		if not entry.onList then
+			root:CreateButton(L.PROV_ADD:format(entry.want), function()
+				ns.SetShopping(entry.id, entry.want, nil, true)
+				Gather()
+			end)
+		end
+		root:CreateButton(L.PROV_FORGET:format(entry.name), function()
+			if pcall(W.ForgetProvision, entry.id) then Gather() end
+		end)
+	end)
+end
+ns.ProvisionMenu = ProvisionMenu
 
 -- A name the game was fetching (heard only while the window is shown): drawn again.
 local names = CreateFrame("Frame")
@@ -98,6 +144,7 @@ local function Create()
 		onClick = function(entry)
 			local owner
 			for _, row in ipairs(list.rows) do if row.entry == entry then owner = row end end
+			if entry.provision then return ProvisionMenu(owner, entry) end
 			ns.OpenShoppingCard(owner, entry.id)
 		end, onDraw = Draw,
 		columns = {
@@ -110,8 +157,16 @@ local function Create()
 	list.empty:SetText(L.LIST_EMPTY)
 	local function FitList()
 		local top = window:GetTop() and intro:GetBottom() and (window:GetTop() - intro:GetBottom() + 10) or (margin + 74)
-		list:Fit(HEIGHT - top - (margin + 64))
+		list:Fit(HEIGHT - top - (margin + 64) - (window.provNote and window.provNote:IsShown() and 34 or 0))
 	end
+	window.fit = FitList
+	-- (the usual rebuys' explanation, above the two switches; shown with the section)
+	window.provNote = Skin.Text(window, "GameTooltipTextSmall", "muted")
+	window.provNote:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", margin, margin + 58)
+	window.provNote:SetPoint("RIGHT", window, "RIGHT", -margin, 0)
+	window.provNote:SetJustifyH("LEFT")
+	window.provNote:SetText(L.PROV_NOTE)
+	window.provNote:Hide()
 	FitList()
 	-- At the auction house: all of them searched there (its own page).
 	window.search = Skin.Button(window, L.SEARCH_ALL, function()
