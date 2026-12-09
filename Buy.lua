@@ -549,7 +549,7 @@ function Choose(entry, mouse)
 		Skin.Waiting(detail.sub, L.SEARCHING)
 		detail.commodity:SetShown(entry.commodity)
 		detail.item:SetShown(not entry.commodity)
-		buttons.bid:SetShown(not entry.commodity)
+		buttons.bid:SetShown(not entry.commodity and ns.BuyDirect())
 		detail.want, detail.noneLeft = 1, nil
 		detail.amounts:Select(1)
 		detail.amount:SetText("")
@@ -567,18 +567,26 @@ end
 local function Buy()
 	if not chosen then return end
 	local name = chosen.link or chosen.name
+	-- (the game refused a purchase from here before: the item given as a link, bought in the game's window)
+	if not ns.BuyDirect() then return ns.BuyInGame(chosen.id, chosen.link, chosen.name) end
 	if chosen.commodity then
 		local quantity = Wanted()
 		if quantity < 1 then return end
 		-- The game tells the final price first (COMMODITY_PRICE_UPDATED), then you agree.
 		buying = { id = chosen.id, quantity = quantity, name = name }
-		Safe(AH.StartCommoditiesPurchase, chosen.id, quantity)
+		if not ns.Purchase("StartCommoditiesPurchase", chosen.id, quantity) then
+			buying = nil
+			ns.BuyInGame(chosen.id, chosen.link, chosen.name)
+		end
 	elseif auction and auction.buyout then
-		local id, amount = auction.id, auction.buyout
+		local id, amount, itemID, link, itemName = auction.id, auction.buyout, chosen.id, chosen.link, chosen.name
 		Skin.Ask(L.CONFIRM_BUY:format(name, U.Coins(amount)), function()
 			-- A buyout is a bid of the buyout's amount.
-			Safe(AH.PlaceBid, id, amount)
 			ns.Bought = name
+			if not ns.Purchase("PlaceBid", id, amount) then
+				ns.Bought = nil
+				ns.BuyInGame(itemID, link, itemName)
+			end
 		end)
 	end
 end
@@ -587,10 +595,15 @@ local function Bid()
 	if not (chosen and auction) then return end
 	local amount = detail.bidMoney:Get()
 	if amount < (auction.minBid or 0) then return end
+	if not ns.BuyDirect() then return ns.BuyInGame(chosen.id, chosen.link, chosen.name) end
 	local id, name = auction.id, chosen.link or chosen.name
+	local itemID, link, itemName = chosen.id, chosen.link, chosen.name
 	Skin.Ask(L.CONFIRM_BID:format(U.Coins(amount), name), function()
-		Safe(AH.PlaceBid, id, amount)
 		ns.BidOn = name
+		if not ns.Purchase("PlaceBid", id, amount) then
+			ns.BidOn = nil
+			ns.BuyInGame(itemID, link, itemName)
+		end
 	end)
 end
 
@@ -923,6 +936,14 @@ local function Build(page)
 	buttons.bid = Skin.Button(main, L.BID_BUTTON, Bid, nil, 100)
 	buttons.bid:SetHeight(36)
 	buttons.bid:SetPoint("RIGHT", buttons.buy, "LEFT", -8, 0)
+	-- (refused by the game once: "Buy in the game's window", no bid button; tried again: as before)
+	table.insert(ns.buyModeHooks, function()
+		local direct = ns.BuyDirect()
+		buttons.buy:SetText(direct and L.BUY or L.GEAR_BUY_IN_GAME)
+		if buttons.buy.Fit then buttons.buy:Fit() end
+		if not direct then buttons.bid:Hide() elseif chosen and not chosen.commodity then buttons.bid:Show() end
+	end)
+	if not ns.BuyDirect() then ns.buyModeHooks[#ns.buyModeHooks]() end
 	buttons.shopping = Skin.Button(main, L.TO_SHOPPING, ToShopping)
 	buttons.shopping:SetHeight(36)
 	buttons.shopping:SetPoint("BOTTOMLEFT")
@@ -1254,7 +1275,10 @@ ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
 	local question = Skin.Ask(text,
 		function()
 			answered = true
-			if buying == purchase then Safe(AH.ConfirmCommoditiesPurchase, purchase.id, purchase.quantity) end
+			if buying == purchase and not ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.quantity) then
+				buying = nil
+				ns.BuyInGame(purchase.id, nil, purchase.name)
+			end
 		end,
 		function()
 			answered = true

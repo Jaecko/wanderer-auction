@@ -385,4 +385,8 @@ ns.LOCALES.zhCN = {
 		GEAR_BUY_IN_GAME = "在游戏窗口购买",
 		GEAR_OPENED = "在聊天中按住 Shift 点击 %s：游戏会在它自己的窗口中查找，请在那里用它的按钮购买。窗口旁的 Wanderer Auction 按钮可带你回来。",
 		GEAR_OPENED_VARIANT = "在聊天中按住 Shift 点击 %s：游戏会在它自己的窗口中查找。在列表中选择“%s”变体（%s），并在那里购买。",
+		PURCHASE_REFUSED = "游戏不允许从 Wanderer 完成这次购买：从现在起，购买按钮会把物品作为链接发到聊天框，由游戏自己的窗口来购买。以后想再从 Wanderer 尝试，请输入 /wauction buy retry。",
+		PURCHASE_DIRECT = "购买在 Wanderer 的窗口中进行：到目前为止游戏没有拒绝过。",
+		PURCHASE_GAME = "购买在游戏自己的窗口中进行：游戏拒绝过一次来自 Wanderer 的购买（%s）。输入 /wauction buy retry 可再次从 Wanderer 尝试。",
+		PURCHASE_RETRY = "将再次从 Wanderer 的窗口尝试购买。",
 }

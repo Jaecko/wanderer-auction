@@ -385,4 +385,8 @@ ns.LOCALES.koKR = {
 		GEAR_BUY_IN_GAME = "게임 창에서 구매",
 		GEAR_OPENED = "채팅의 %s을(를) Shift+클릭하세요: 게임이 자기 창에서 찾아 줍니다. 그 창의 버튼으로 구매하세요. 그 창 옆의 Wanderer Auction 버튼으로 돌아옵니다.",
 		GEAR_OPENED_VARIANT = "채팅의 %s을(를) Shift+클릭하세요: 게임이 자기 창에서 장비를 찾습니다. 목록에서 \"%s\" 변형을 %s에 골라 그곳에서 구매하세요.",
+		PURCHASE_REFUSED = "게임이 Wanderer에서 이 구매를 허용하지 않습니다. 이제부터 구매 버튼은 아이템을 채팅 링크로 보여 주고, 구매는 게임 자체 창에서 합니다. 나중에 Wanderer에서 다시 시도하려면 /wauction buy retry 를 입력하세요.",
+		PURCHASE_DIRECT = "구매는 Wanderer 창에서 이루어집니다. 지금까지 게임이 거부한 적은 없습니다.",
+		PURCHASE_GAME = "구매는 게임 자체 창에서 이루어집니다. 게임이 Wanderer의 구매를 한 번 거부했습니다(%s). Wanderer에서 다시 시도하려면 /wauction buy retry 를 입력하세요.",
+		PURCHASE_RETRY = "구매를 다시 Wanderer 창에서 시도합니다.",
 }

@@ -388,6 +388,10 @@ local LOCALES = {
 		GEAR_BUY_IN_GAME = "Buy in the game's window",
 		GEAR_OPENED = "Shift+click %s here in the chat: the game looks it up in its own window, buy it there with its button. The Wanderer Auction button beside that window brings you back.",
 		GEAR_OPENED_VARIANT = "Shift+click %s here in the chat: the game looks up the piece in its own window. In its list, take the variant \"%s\" at %s and buy it there.",
+		PURCHASE_REFUSED = "The game does not let this purchase be made from Wanderer: from now on, the buy buttons give you the item as a link in the chat and the game's own window does the buying. To try again from Wanderer later, type /wauction buy retry.",
+		PURCHASE_DIRECT = "Purchases are made from Wanderer's window: the game has refused none so far.",
+		PURCHASE_GAME = "Purchases are made in the game's own window: the game refused one from Wanderer (%s). Type /wauction buy retry to try again from Wanderer.",
+		PURCHASE_RETRY = "Purchases are tried again from Wanderer's window.",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

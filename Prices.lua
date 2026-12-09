@@ -617,3 +617,95 @@ function ns.InitTooltip()
 		return added
 	end)
 end
+
+-- Purchases ------------------------------------------------------------------------------------------------------
+-- WoW Forever may refuse a purchase made from an addon (PlaceBid, StartCommoditiesPurchase and
+-- ConfirmCommoditiesPurchase are restricted there). Each call is made inside the player's own click (Buy, Deals,
+-- Follow: the question's button), with plain numbers. When the game still refuses it (ADDON_ACTION_BLOCKED or
+-- ADDON_ACTION_FORBIDDEN for Wanderer Auction, or an error), it is said once and kept for the account
+-- (WandererAuctionAccountDB.purchase): the purchase buttons then give the item as a link in the chat and show the
+-- game's own window, where the player buys it. "/wauction buy" tells where it stands, "/wauction buy retry"
+-- tries again from Wanderer.
+local PURCHASE_CALLS = { "PlaceBid", "StartCommoditiesPurchase", "ConfirmCommoditiesPurchase" }
+local refusedNow = false
+ns.buyModeHooks = {} -- what to redraw when the mode changes (the buttons' words)
+
+local function PurchaseState()
+	WandererAuctionAccountDB = type(WandererAuctionAccountDB) == "table" and WandererAuctionAccountDB or {}
+	return WandererAuctionAccountDB
+end
+
+-- The refusal kept (what, when), or nil while purchases are made from Wanderer.
+function ns.BuyRefused()
+	local kept = PurchaseState().purchase
+	return type(kept) == "table" and kept.refused and kept or nil
+end
+function ns.BuyDirect() return ns.BuyRefused() == nil end
+
+local function ModeChanged()
+	for _, redraw in ipairs(ns.buyModeHooks) do pcall(redraw) end
+end
+
+-- A purchase refused: kept, said once (the same refusal twice says nothing more).
+local function Refused(action)
+	local state = PurchaseState()
+	refusedNow = true
+	if ns.BuyRefused() then return end
+	state.purchase = { refused = true, action = tostring(action or "?"), when = date and date("%Y-%m-%d %H:%M:%S") or "" }
+	if W and W.Print then W.Print(L.PURCHASE_REFUSED) end
+	ModeChanged()
+end
+ns.BuyRefusedNow = Refused -- (tests)
+
+-- "/wauction buy retry": purchases made from Wanderer again (refused again, they fall back again).
+function ns.BuyRetry()
+	PurchaseState().purchase = nil
+	if W and W.Print then W.Print(L.PURCHASE_RETRY) end
+	ModeChanged()
+end
+
+-- "/wauction buy": where it stands.
+function ns.BuyReport()
+	local kept = ns.BuyRefused()
+	if not (W and W.Print) then return end
+	if kept then W.Print(L.PURCHASE_GAME:format(kept.when ~= "" and kept.when or "?")) else W.Print(L.PURCHASE_DIRECT) end
+end
+
+-- One of the game's purchase functions, called now (in the player's click). True when the game took it; false when
+-- it refused (the state kept, said once: the caller lets its purchase go and gives it in the game's window).
+local purchasingAt = -math.huge -- (when one of them was last called: a refusal heard just after is its own)
+local PURCHASE_WINDOW = 2 -- seconds
+function ns.Purchase(name, ...)
+	refusedNow = false
+	purchasingAt = GetTime()
+	local ok = pcall(ns.AH[name], ...)
+	if not ok and not refusedNow then Refused("error: " .. tostring(name)) end
+	return not refusedNow
+end
+
+-- The item given as a link in the chat (a Shift+click makes the game look it up in its own window), the game's own
+-- window shown without being touched, where the player buys it. The link: the one known, else the game's.
+function ns.BuyInGame(id, link, name)
+	if not link and id then
+		local getInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+		local _, found = U.Safe(getInfo, id)
+		link = U.Clean(found)
+	end
+	if ns.UseGame and ns.AtAuction and ns.AtAuction() then ns.UseGame() end
+	if W and W.Print then W.Print(L.GEAR_OPENED:format(link or name or "?")) end
+end
+
+do
+	local frame = CreateFrame("Frame")
+	pcall(frame.RegisterEvent, frame, "ADDON_ACTION_BLOCKED")
+	pcall(frame.RegisterEvent, frame, "ADDON_ACTION_FORBIDDEN")
+	frame:SetScript("OnEvent", function(_, _, addon, action)
+		if addon ~= "WandererAuction" then return end
+		action = type(action) == "string" and action or ""
+		for _, name in ipairs(PURCHASE_CALLS) do
+			if action:find(name, 1, true) then return Refused(action) end
+		end
+		-- (WoW Forever may name the action "UNKNOWN()": any refusal of ours right after a purchase call is its own)
+		if GetTime() - purchasingAt <= PURCHASE_WINDOW then return Refused(action ~= "" and action or "UNKNOWN()") end
+	end)
+end

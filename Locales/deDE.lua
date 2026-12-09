@@ -385,4 +385,8 @@ ns.LOCALES.deDE = {
 		GEAR_BUY_IN_GAME = "Im Spielfenster kaufen",
 		GEAR_OPENED = "Umschalt+Klick auf %s hier im Chat: Das Spiel sucht es in seinem eigenen Fenster, kaufe es dort mit seinem Knopf. Der Knopf Wanderer Auction neben diesem Fenster bringt dich zurück.",
 		GEAR_OPENED_VARIANT = "Umschalt+Klick auf %s hier im Chat: Das Spiel sucht das Teil in seinem eigenen Fenster. Nimm in seiner Liste die Variante „%s“ zu %s und kaufe sie dort.",
+		PURCHASE_REFUSED = "Das Spiel lässt diesen Kauf nicht von Wanderer aus zu: Ab jetzt geben dir die Kaufknöpfe den Gegenstand als Link im Chat, und das Fenster des Spiels kauft. Um es später wieder über Wanderer zu versuchen, tippe /wauction buy retry.",
+		PURCHASE_DIRECT = "Käufe werden im Fenster von Wanderer gemacht: Das Spiel hat bisher keinen abgelehnt.",
+		PURCHASE_GAME = "Käufe werden im Fenster des Spiels gemacht: Das Spiel hat einen von Wanderer aus abgelehnt (%s). Tippe /wauction buy retry, um es wieder über Wanderer zu versuchen.",
+		PURCHASE_RETRY = "Käufe werden wieder über das Fenster von Wanderer versucht.",
 }

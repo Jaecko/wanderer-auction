@@ -385,4 +385,8 @@ ns.LOCALES.esES = {
 		GEAR_BUY_IN_GAME = "Comprar en la ventana del juego",
 		GEAR_OPENED = "Mayús+clic en %s aquí en el chat: el juego lo busca en su propia ventana, cómpralo allí con su botón. El botón Wanderer Auction junto a esa ventana te devuelve.",
 		GEAR_OPENED_VARIANT = "Mayús+clic en %s aquí en el chat: el juego busca la pieza en su propia ventana. En su lista, toma la variante «%s» a %s y cómprala allí.",
+		PURCHASE_REFUSED = "El juego no deja hacer esta compra desde Wanderer: a partir de ahora, los botones de compra te dan el objeto como enlace en el chat y la ventana del juego hace la compra. Para volver a probar desde Wanderer más tarde, escribe /wauction buy retry.",
+		PURCHASE_DIRECT = "Las compras se hacen desde la ventana de Wanderer: el juego no ha rechazado ninguna hasta ahora.",
+		PURCHASE_GAME = "Las compras se hacen en la ventana del juego: el juego rechazó una desde Wanderer (%s). Escribe /wauction buy retry para volver a probar desde Wanderer.",
+		PURCHASE_RETRY = "Las compras se vuelven a probar desde la ventana de Wanderer.",
 }

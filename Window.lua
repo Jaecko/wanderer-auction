@@ -611,6 +611,11 @@ function ns.Init()
 		local word, rest = strtrim(text or ""):match("^(%S*)%s*(.-)$")
 		if word and word:lower() == "debug" and ns.DebugCommand then return ns.DebugCommand(rest) end
 		if word and word:lower() == "gear" and ns.GearReport then return ns.GearReport() end
+		-- ("/wauction buy": purchases made from Wanderer or in the game's window; "/wauction buy retry": from Wanderer again)
+		if word and (word:lower() == "buy" or word:lower() == "achat") then
+			if rest:lower() == "retry" then return ns.BuyRetry() end
+			return ns.BuyReport()
+		end
 		ns.ToggleList()
 	end
 end

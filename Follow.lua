@@ -246,17 +246,25 @@ end
 local function BidAgain(entry)
 	local amount = entry.minBid
 	if not amount then return end
+	if not ns.BuyDirect() then return ns.BuyInGame(entry.id, entry.link, entry.name) end
 	Skin.Ask(L.CONFIRM_BID:format(U.Coins(amount), entry.link or entry.name), function()
 		ns.BidOn = entry.link or entry.name
-		Safe(AH.PlaceBid, entry.auctionID, amount)
+		if not ns.Purchase("PlaceBid", entry.auctionID, amount) then
+			ns.BidOn = nil
+			ns.BuyInGame(entry.id, entry.link, entry.name)
+		end
 	end)
 end
 
 local function Buyout(entry)
 	if not entry.buyout then return end
+	if not ns.BuyDirect() then return ns.BuyInGame(entry.id, entry.link, entry.name) end
 	Skin.Ask(L.CONFIRM_BUY:format(entry.link or entry.name, U.Coins(entry.buyout)), function()
 		ns.Bought = entry.link or entry.name
-		Safe(AH.PlaceBid, entry.auctionID, entry.buyout)
+		if not ns.Purchase("PlaceBid", entry.auctionID, entry.buyout) then
+			ns.Bought = nil
+			ns.BuyInGame(entry.id, entry.link, entry.name)
+		end
 	end)
 end
 

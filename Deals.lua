@@ -299,12 +299,17 @@ local function Buy()
 	local entry = id and Entry(id)
 	if not (deal and entry and deal.gain > 0) or buying or bidding then return end
 	local name = entry.link or entry.name
+	-- (the game refused a purchase from here before: the item given as a link, bought in the game's window)
+	if not ns.BuyDirect() then return ns.BuyInGame(id, entry.link, entry.name) end
 	local money = Clean(Safe(GetMoney)) or 0
 	if entry.commodity then
 		if deal.cost > money then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(deal.cost))) end
 		-- The game tells the final price first (COMMODITY_PRICE_UPDATED): checked, then asked.
 		buying = { id = id, count = deal.count, cost = deal.cost, vendor = deal.vendor, name = name }
-		Safe(AH.StartCommoditiesPurchase, id, deal.count)
+		if not ns.Purchase("StartCommoditiesPurchase", id, deal.count) then
+			buying = nil
+			ns.BuyInGame(id, entry.link, entry.name)
+		end
 	else
 		-- An item: its cheapest auction under the merchant's price, one per click (its price cannot move).
 		local auction = deal.auctions[1]
@@ -314,7 +319,10 @@ local function Buy()
 		local purchase = { id = id, count = auction.quantity, cost = auction.buyout, vendor = deal.vendor, name = name }
 		Skin.Ask(Question(name, auction.quantity, auction.buyout, deal.vendor), function()
 			bidding = purchase
-			Safe(AH.PlaceBid, auction.id, auction.buyout)
+			if not ns.Purchase("PlaceBid", auction.id, auction.buyout) then
+				bidding = nil
+				return ns.BuyInGame(id, entry.link, entry.name)
+			end
 			-- (no word from the game: let go, the item looked at again)
 			C_Timer.After(10, function() if bidding == purchase then bidding = nil; Look(id) end end)
 		end)
@@ -344,7 +352,10 @@ ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
 			answered = true
 			if buying == purchase then
 				purchase.confirmed = true
-				Safe(AH.ConfirmCommoditiesPurchase, purchase.id, purchase.count)
+				if not ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.count) then
+					buying = nil
+					ns.BuyInGame(purchase.id, nil, purchase.name)
+				end
 			end
 		end,
 		function()
@@ -442,7 +453,7 @@ function DrawDetail()
 	end
 	detail.why:SetText(why)
 	detail.buy:SetEnabled(some and deal.gain > 0 and not buying and not bidding)
-	detail.buy:SetText(entry.commodity and L.DEAL_BUY_ALL or L.DEAL_BUY_ONE)
+	detail.buy:SetText(not ns.BuyDirect() and L.GEAR_BUY_IN_GAME or entry.commodity and L.DEAL_BUY_ALL or L.DEAL_BUY_ONE)
 	if detail.buy.Fit then detail.buy:Fit() end
 end
 
@@ -554,6 +565,8 @@ local function Build(page)
 	detail.buy = Skin.Button(inner, L.DEAL_BUY_ALL, Buy, "main", 170)
 	detail.buy:SetHeight(36)
 	detail.buy:SetPoint("BOTTOMRIGHT")
+	-- (the game refused a purchase once, or it is tried again: the button's words)
+	table.insert(ns.buyModeHooks, DrawDetail)
 	local remove = Skin.Button(inner, L.DEAL_REMOVE, function() if chosen then ns.RemoveDeal(chosen) end end, nil, 110)
 	remove:SetHeight(36)
 	remove:SetPoint("BOTTOMLEFT")
