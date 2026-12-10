@@ -393,7 +393,13 @@ local LOCALES = {
 		PURCHASE_REFUSED = "The game does not let this purchase be made from Wanderer: from now on, the buy buttons give you the item as a link in the chat and the game's own window does the buying. To try again from Wanderer later, type /wauction buy retry.",
 		PURCHASE_DIRECT = "Purchases are made from Wanderer's window: the game has refused none so far.",
 		PURCHASE_GAME = "Purchases are made in the game's own window: the game refused one from Wanderer (%s). Type /wauction buy retry to try again from Wanderer.",
-		PURCHASE_RETRY = "Purchases are tried again from Wanderer's window.",
+		PURCHASE_RETRY = "Purchases, sales and cancellations are tried again from Wanderer's window.",
+		SELL_POST_GAME = "%s: the game does not let Wanderer post this sale. Post it in the game's own window (its Sell tab), shown now.",
+		SELL_CONFIRM_GAME = "%s: this sale needs a confirmation. Confirm it in the game's own window, shown now.",
+		SELL_POST_IN_GAME = "Post in the game",
+		CANCEL_GAME = "The game does not let Wanderer cancel %s. Cancel it in the game's own window (its Auctions tab), shown now.",
+		CANCEL_IN_GAME = "In game",
+		RESTRICTED_KEPT = "The game refused %s from Wanderer (%s): it is done in the game's own window. Type /wauction buy retry to try again from Wanderer.",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

@@ -35,6 +35,7 @@ local pendingSearch, pendingQuery -- waiting for the auction house to be ready
 -- search took its place); that answer come while the page was put away (read when it comes back).
 local again, unread = nil, false
 local buying -- a commodity's purchase under way: { id, quantity, name }
+local Guard -- (below: the game's word never coming, the purchase let go)
 local category -- the game's category chosen (its filters), or nil for all
 
 local Ready = ns.Ready
@@ -574,7 +575,9 @@ local function Buy()
 		if quantity < 1 then return end
 		-- The game tells the final price first (COMMODITY_PRICE_UPDATED), then you agree.
 		buying = { id = chosen.id, quantity = quantity, name = name }
-		if not ns.Purchase("StartCommoditiesPurchase", chosen.id, quantity) then
+		if ns.Purchase("StartCommoditiesPurchase", chosen.id, quantity) then
+			Guard(buying)
+		else
 			buying = nil
 			ns.BuyInGame(chosen.id, chosen.link, chosen.name)
 		end
@@ -1259,6 +1262,14 @@ local function CancelPurchase(purchase)
 	Safe(AH.CancelCommoditiesPurchase)
 end
 
+function Guard(purchase)
+	ns.Guard(purchase, function() return buying == purchase end, function()
+		CancelPurchase(purchase)
+		W.Print(L.BUY_FAILED)
+		Again()
+	end)
+end
+
 -- Its question no longer the one shown: answered, closed, or another asked in its place (which never answers
 -- the first). Wanderer's kit says it.
 local function Replaced(question)
@@ -1275,7 +1286,10 @@ ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
 	local question = Skin.Ask(text,
 		function()
 			answered = true
-			if buying == purchase and not ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.quantity) then
+			if buying ~= purchase then return end
+			if ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.quantity) then
+				Guard(purchase)
+			else
 				buying = nil
 				ns.BuyInGame(purchase.id, nil, purchase.name)
 			end
@@ -1301,6 +1315,15 @@ end)
 ns.Listen("COMMODITY_PURCHASE_SUCCEEDED", function()
 	if buying then W.Print(L.BOUGHT:format(L.POST_WHAT:format(buying.quantity, buying.name))) end
 	buying = nil
+	Again()
+end)
+-- The game's own error on the auction house: nothing left waiting for a purchase's word.
+ns.Listen("AUCTION_HOUSE_SHOW_ERROR", function()
+	ns.Bought, ns.BidOn = nil, nil
+	if not buying then return end
+	local purchase = buying
+	CancelPurchase(purchase)
+	W.Print(L.BUY_FAILED)
 	Again()
 end)
 ns.Listen("COMMODITY_PURCHASE_FAILED", function()

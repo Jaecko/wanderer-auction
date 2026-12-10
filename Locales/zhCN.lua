@@ -390,5 +390,11 @@ ns.LOCALES.zhCN = {
 		PURCHASE_REFUSED = "游戏不允许从 Wanderer 完成这次购买：从现在起，购买按钮会把物品作为链接发到聊天框，由游戏自己的窗口来购买。以后想再从 Wanderer 尝试，请输入 /wauction buy retry。",
 		PURCHASE_DIRECT = "购买在 Wanderer 的窗口中进行：到目前为止游戏没有拒绝过。",
 		PURCHASE_GAME = "购买在游戏自己的窗口中进行：游戏拒绝过一次来自 Wanderer 的购买（%s）。输入 /wauction buy retry 可再次从 Wanderer 尝试。",
-		PURCHASE_RETRY = "将再次从 Wanderer 的窗口尝试购买。",
+		PURCHASE_RETRY = "将再次从 Wanderer 的窗口尝试购买、出售和取消。",
+		SELL_POST_GAME = "%s：游戏不允许 Wanderer 上架这件商品。请在现已显示的游戏窗口（出售标签）中上架。",
+		SELL_CONFIRM_GAME = "%s：这次出售需要确认。请在现已显示的游戏窗口中确认。",
+		SELL_POST_IN_GAME = "在游戏中出售",
+		CANCEL_GAME = "游戏不允许 Wanderer 取消 %s。请在现已显示的游戏窗口（拍卖标签）中取消。",
+		CANCEL_IN_GAME = "在游戏中",
+		RESTRICTED_KEPT = "游戏拒绝了来自 Wanderer 的 %s（%s）：请在游戏自己的窗口中完成。输入 /wauction buy retry 可再次从 Wanderer 尝试。",
 }

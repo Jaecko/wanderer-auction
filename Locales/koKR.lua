@@ -390,5 +390,11 @@ ns.LOCALES.koKR = {
 		PURCHASE_REFUSED = "게임이 Wanderer에서 이 구매를 허용하지 않습니다. 이제부터 구매 버튼은 아이템을 채팅 링크로 보여 주고, 구매는 게임 자체 창에서 합니다. 나중에 Wanderer에서 다시 시도하려면 /wauction buy retry 를 입력하세요.",
 		PURCHASE_DIRECT = "구매는 Wanderer 창에서 이루어집니다. 지금까지 게임이 거부한 적은 없습니다.",
 		PURCHASE_GAME = "구매는 게임 자체 창에서 이루어집니다. 게임이 Wanderer의 구매를 한 번 거부했습니다(%s). Wanderer에서 다시 시도하려면 /wauction buy retry 를 입력하세요.",
-		PURCHASE_RETRY = "구매를 다시 Wanderer 창에서 시도합니다.",
+		PURCHASE_RETRY = "구매, 판매, 취소를 다시 Wanderer 창에서 시도합니다.",
+		SELL_POST_GAME = "%s: 게임이 Wanderer에서 이 판매를 등록하지 못하게 합니다. 지금 표시된 게임 창(판매 탭)에서 등록하세요.",
+		SELL_CONFIRM_GAME = "%s: 이 판매에는 확인이 필요합니다. 지금 표시된 게임 창에서 확인하세요.",
+		SELL_POST_IN_GAME = "게임에서 판매",
+		CANCEL_GAME = "게임이 Wanderer에서 %s을(를) 취소하지 못하게 합니다. 지금 표시된 게임 창(경매 탭)에서 취소하세요.",
+		CANCEL_IN_GAME = "게임에서",
+		RESTRICTED_KEPT = "게임이 Wanderer에서 보낸 %s을(를) 거부했습니다(%s): 게임 자체 창에서 처리합니다. Wanderer에서 다시 시도하려면 /wauction buy retry 를 입력하세요.",
 }

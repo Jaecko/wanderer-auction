@@ -390,5 +390,11 @@ ns.LOCALES.deDE = {
 		PURCHASE_REFUSED = "Das Spiel lässt diesen Kauf nicht von Wanderer aus zu: Ab jetzt geben dir die Kaufknöpfe den Gegenstand als Link im Chat, und das Fenster des Spiels kauft. Um es später wieder über Wanderer zu versuchen, tippe /wauction buy retry.",
 		PURCHASE_DIRECT = "Käufe werden im Fenster von Wanderer gemacht: Das Spiel hat bisher keinen abgelehnt.",
 		PURCHASE_GAME = "Käufe werden im Fenster des Spiels gemacht: Das Spiel hat einen von Wanderer aus abgelehnt (%s). Tippe /wauction buy retry, um es wieder über Wanderer zu versuchen.",
-		PURCHASE_RETRY = "Käufe werden wieder über das Fenster von Wanderer versucht.",
+		PURCHASE_RETRY = "Käufe, Verkäufe und Abbrüche werden wieder über das Fenster von Wanderer versucht.",
+		SELL_POST_GAME = "%s: Das Spiel lässt Wanderer diesen Verkauf nicht einstellen. Stelle ihn im Fenster des Spiels ein (Reiter Verkaufen), das jetzt angezeigt wird.",
+		SELL_CONFIRM_GAME = "%s: Dieser Verkauf braucht eine Bestätigung. Bestätige ihn im Fenster des Spiels, das jetzt angezeigt wird.",
+		SELL_POST_IN_GAME = "Im Spiel verkaufen",
+		CANCEL_GAME = "Das Spiel lässt Wanderer %s nicht abbrechen. Brich es im Fenster des Spiels ab (Reiter Auktionen), das jetzt angezeigt wird.",
+		CANCEL_IN_GAME = "Im Spiel",
+		RESTRICTED_KEPT = "Das Spiel hat %s von Wanderer aus abgelehnt (%s): Es wird im Fenster des Spiels erledigt. Tippe /wauction buy retry, um es wieder über Wanderer zu versuchen.",
 }

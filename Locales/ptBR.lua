@@ -390,5 +390,11 @@ ns.LOCALES.ptBR = {
 		PURCHASE_REFUSED = "O jogo não deixa esta compra ser feita pelo Wanderer: a partir de agora, os botões de compra dão o item como link no chat e a janela do jogo faz a compra. Para tentar de novo pelo Wanderer mais tarde, digite /wauction buy retry.",
 		PURCHASE_DIRECT = "As compras são feitas na janela do Wanderer: o jogo não recusou nenhuma até agora.",
 		PURCHASE_GAME = "As compras são feitas na janela do jogo: o jogo recusou uma feita pelo Wanderer (%s). Digite /wauction buy retry para tentar de novo pelo Wanderer.",
-		PURCHASE_RETRY = "As compras voltam a ser tentadas pela janela do Wanderer.",
+		PURCHASE_RETRY = "Compras, vendas e cancelamentos voltam a ser tentados pela janela do Wanderer.",
+		SELL_POST_GAME = "%s: o jogo não deixa o Wanderer colocar esta venda. Coloque-a na janela do jogo (aba Vender), que aparece agora.",
+		SELL_CONFIRM_GAME = "%s: esta venda pede uma confirmação. Confirme na janela do jogo, que aparece agora.",
+		SELL_POST_IN_GAME = "Vender no jogo",
+		CANCEL_GAME = "O jogo não deixa o Wanderer cancelar %s. Cancele na janela do jogo (aba Leilões), que aparece agora.",
+		CANCEL_IN_GAME = "No jogo",
+		RESTRICTED_KEPT = "O jogo recusou %s vindo do Wanderer (%s): isso se faz na janela do próprio jogo. Digite /wauction buy retry para tentar de novo pelo Wanderer.",
 }

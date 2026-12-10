@@ -135,6 +135,7 @@ local chosen -- the item id shown on the right
 local detail = {}
 local buying -- a commodity's purchase under way: { id, count, cost, vendor, name }
 local bidding -- an item's purchase under way: { id, count, cost, vendor, name }
+local Guard -- (below: the game's word never coming, the purchase let go)
 
 local function Visible() return list ~= nil and list:IsVisible() end
 
@@ -306,7 +307,9 @@ local function Buy()
 		if deal.cost > money then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(deal.cost))) end
 		-- The game tells the final price first (COMMODITY_PRICE_UPDATED): checked, then asked.
 		buying = { id = id, count = deal.count, cost = deal.cost, vendor = deal.vendor, name = name }
-		if not ns.Purchase("StartCommoditiesPurchase", id, deal.count) then
+		if ns.Purchase("StartCommoditiesPurchase", id, deal.count) then
+			Guard(buying)
+		else
 			buying = nil
 			ns.BuyInGame(id, entry.link, entry.name)
 		end
@@ -335,6 +338,14 @@ local function CancelPurchase(purchase)
 	Safe(AH.CancelCommoditiesPurchase)
 end
 
+function Guard(purchase)
+	ns.Guard(purchase, function() return buying == purchase end, function()
+		CancelPurchase(purchase)
+		W.Print(L.BUY_FAILED)
+		Look(purchase.id)
+	end)
+end
+
 ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
 	if not buying then return end
 	local purchase = buying
@@ -352,7 +363,9 @@ ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
 			answered = true
 			if buying == purchase then
 				purchase.confirmed = true
-				if not ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.count) then
+				if ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.count) then
+					Guard(purchase)
+				else
 					buying = nil
 					ns.BuyInGame(purchase.id, nil, purchase.name)
 				end
@@ -381,6 +394,20 @@ ns.Listen("COMMODITY_PURCHASE_SUCCEEDED", function()
 	local purchase = buying
 	buying = nil
 	Bought(purchase)
+	Look(purchase.id)
+end)
+-- The game's own error on the auction house: nothing left waiting for a purchase's word.
+ns.Listen("AUCTION_HOUSE_SHOW_ERROR", function()
+	if bidding then
+		local id = bidding.id
+		bidding = nil
+		W.Print(L.BUY_FAILED)
+		Look(id)
+	end
+	if not buying then return end
+	local purchase = buying
+	CancelPurchase(purchase)
+	W.Print(L.BUY_FAILED)
 	Look(purchase.id)
 end)
 ns.Listen("COMMODITY_PURCHASE_FAILED", function()

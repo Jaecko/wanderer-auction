@@ -517,7 +517,7 @@ function UpdateSale()
 	-- (the price looked up first, unless you typed it: never posted at an old price by a quick Space)
 	detail.post:SetEnabled(price > 0 and Ready() and (selected.searched or detail.typed) and true or false)
 	detail.skip:SetEnabled(ns.SellNext() ~= nil)
-	detail.post:SetText(posting and L.SELL_SENDING or (not ns.Ready()) and L.SELL_WAIT or L.SELL_POST)
+	detail.post:SetText(posting and L.SELL_SENDING or (not ns.Ready()) and L.SELL_WAIT or ns.Restricted("post") and L.SELL_POST_IN_GAME or L.SELL_POST)
 	detail.post.keyLabel:SetShown(Ready() and not (U.UsingPad and U.UsingPad()))
 	detail.what:SetText(OnePerAuction(selected) and L.SELL_ONE_EACH or "")
 	-- How many sell cheaper.
@@ -696,35 +696,63 @@ end
 
 -- Posting --------------------------------------------------------------------------------------------------------
 
+-- A sale the game will not take from Wanderer (or whose confirmation it will not take): let go at once, said with
+-- the item's link, the game's own window shown, where the player does it.
+local function SaleToGame(sale, words)
+	if posting == sale then posting = nil end
+	local said = words:format(sale.name or "")
+	detail.last = { said, "warn" }
+	ns.DoInGame(said)
+	UpdateSale()
+end
+
+-- The game warned of this sale (a price far below the market...): its confirmation posts exactly this. Asked once
+-- per sale (the game's answer and its event may both say it); known refused from Wanderer: no question, the game's
+-- window does it.
+local function Confirmation(sale)
+	if posting ~= sale or sale.asked then return end
+	sale.asked = true
+	if ns.Restricted("confirm") then return SaleToGame(sale, L.SELL_CONFIRM_GAME) end
+	Skin.Ask(L.CONFIRM, function()
+		-- (the game's answer waited for from the yes: a slow yes never gives the button back before it)
+		sale.at = GetTime()
+		local ran, refused, problem
+		if sale.commodity then
+			ran, refused, problem = ns.Call("ConfirmPostCommodity", sale.location, sale.duration, sale.quantity, sale.unit)
+		else
+			ran, refused, problem = ns.Call("ConfirmPostItem", sale.location, sale.duration, sale.quantity, sale.bid, sale.unit)
+		end
+		if refused then return SaleToGame(sale, L.SELL_CONFIRM_GAME) end
+		if not ran then
+			if posting == sale then posting = nil end
+			detail.last = { L.SELL_REFUSED:format(sale.name or "", tostring(problem)), "bad" }
+			UpdateSale()
+		end
+	end, function()
+		if posting == sale then posting = nil end
+		UpdateSale()
+	end)
+end
+
 local function SendSale(sale)
-	local ok, needsConfirmation
-	if sale.commodity then
-		ok, needsConfirmation = pcall(AH.PostCommodity, sale.location, sale.duration, sale.quantity, sale.unit)
-	else
-		ok, needsConfirmation = pcall(AH.PostItem, sale.location, sale.duration, sale.quantity, sale.bid, sale.unit)
-	end
-	ns.Debug("sell send", { id = sale.id, link = sale.name, quantity = sale.quantity, unit = sale.unit, bid = sale.bid, ok = ok })
-	if not ok then
-		detail.last = { L.SELL_REFUSED:format(sale.name or "", tostring(needsConfirmation)), "bad" }
-		return UpdateSale()
-	end
+	if ns.Restricted("post") then return SaleToGame(sale, L.SELL_POST_GAME) end
+	-- (set before the call: the game's warning may come inside it)
 	posting = sale
 	sale.at = GetTime()
-	-- (the game asks its own question for a price far below the market: its confirmation posts exactly this)
-	if Clean(needsConfirmation) then
-		Skin.Ask(L.CONFIRM, function()
-			-- (the game's answer waited for from the yes: a slow yes never gives the button back before it)
-			sale.at = GetTime()
-			if sale.commodity then
-				Safe(AH.ConfirmPostCommodity, sale.location, sale.duration, sale.quantity, sale.unit)
-			else
-				Safe(AH.ConfirmPostItem, sale.location, sale.duration, sale.quantity, sale.bid, sale.unit)
-			end
-		end, function()
-			if posting == sale then posting = nil end
-			UpdateSale()
-		end)
+	local ran, refused, answer
+	if sale.commodity then
+		ran, refused, answer = ns.Call("PostCommodity", sale.location, sale.duration, sale.quantity, sale.unit)
+	else
+		ran, refused, answer = ns.Call("PostItem", sale.location, sale.duration, sale.quantity, sale.bid, sale.unit)
 	end
+	ns.Debug("sell send", { id = sale.id, link = sale.name, quantity = sale.quantity, unit = sale.unit, bid = sale.bid, ok = ran, refused = refused })
+	if refused then return SaleToGame(sale, L.SELL_POST_GAME) end
+	if not ran then
+		if posting == sale then posting = nil end
+		detail.last = { L.SELL_REFUSED:format(sale.name or "", tostring(answer)), "bad" }
+		return UpdateSale()
+	end
+	if Clean(answer) then Confirmation(sale) end
 	UpdateSale()
 end
 
@@ -761,6 +789,8 @@ local function Post()
 	end)
 end
 ns.SellPost = Post
+-- (the game refused a sale, or its confirmation, from here before: the button says where it is done)
+table.insert(ns.buyModeHooks, function() if selected and list and list:IsVisible() then UpdateSale() end end)
 
 function WandererAuction_PostNext()
 	if ns.IsShown() and ns.CurrentPage() == "sell" then Post() end
@@ -824,7 +854,8 @@ local function Build(page)
 		if self.elapsed < 0.5 then return end
 		self.elapsed = 0
 		-- (the game's answer to a sale lost: the button given back after a while)
-		if posting and GetTime() - (posting.at or 0) > 10 and not Skin.Asking() then posting = nil end
+		-- (unless its question, ours, is still open)
+		if posting and GetTime() - (posting.at or 0) > 10 and not (posting.asked and Skin.Asking()) then posting = nil end
 		Watch()
 		if selected then UpdateSale() else ShowStrip() end
 	end)
@@ -1083,14 +1114,14 @@ ns.Listen("AUCTION_HOUSE_AUCTION_CREATED", function()
 	if ns.RefreshTabs then ns.RefreshTabs() end
 	if selected then UpdateSale() end
 end)
--- A sale refused: said, the button given back.
-local function Refused(words)
+-- A sale refused: said, the button given back. price: the game's own word on the price (ERR_AUCTION_...).
+local function Refused(words, price)
 	local sale = posting
 	if not sale then return end
 	posting = nil
 	local said = L.SELL_REFUSED:format(sale.name or "", words or "")
 	-- A price with copper refused: whole silver from now on, the price shown rounded, posted again by you.
-	if not copperRefused and (sale.unit % SILVER ~= 0 or (sale.bid and sale.bid % SILVER ~= 0)) then
+	if price and not copperRefused and (sale.unit % SILVER ~= 0 or (sale.bid and sale.bid % SILVER ~= 0)) then
 		copperRefused = true
 		if detail.price then detail.price = Keep(detail.price) end
 		said = L.SELL_COPPER_REFUSED:format(U.Coins(detail.price or 0))
@@ -1099,9 +1130,20 @@ local function Refused(words)
 	detail.last = { said, "bad" }
 	if selected then UpdateSale() end
 end
-ns.Listen("AUCTION_HOUSE_POST_ERROR", function() Refused("") end)
+ns.Listen("AUCTION_HOUSE_POST_ERROR", function() Refused("", true) end)
 ns.Listen("AUCTION_HOUSE_SHOW_ERROR", function() Refused("") end)
+-- (the game's warning, when it comes as an event rather than as the answer to the sale)
+ns.Listen("AUCTION_HOUSE_POST_WARNING", function() if posting then Confirmation(posting) end end)
+-- The game's own words on an auction (ERR_AUCTION_...): the only errors that are this sale's. Any other, from
+-- anything else in the game, is none of its business.
+local function AuctionError(message)
+	for key, text in pairs(_G) do
+		if type(key) == "string" and key:sub(1, 12) == "ERR_AUCTION_" and text == message then return true end
+	end
+	return false
+end
 ns.Listen("UI_ERROR_MESSAGE", function(_, message)
-	if posting and type(message) == "string" and GetTime() - (posting.at or 0) < 3 then Refused(message) end
+	message = Clean(message)
+	if posting and type(message) == "string" and GetTime() - (posting.at or 0) < 3 and AuctionError(message) then Refused(message, true) end
 end)
 ns.Listen("BAG_UPDATE_DELAYED", Soon)

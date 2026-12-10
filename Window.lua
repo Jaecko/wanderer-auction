@@ -27,7 +27,23 @@ ns.AH = setmetatable({}, { __index = function(_, key)
 end })
 
 -- The auction house takes one query at a time: ready for the next one.
-function ns.Ready() return U.Clean(U.Safe(ns.AH.IsThrottledMessageSystemReady)) and true or false end
+-- (the game never saying it is ready, nor anything of its queue, for a while: taken as ready, never stuck for good)
+local STUCK = 15 -- seconds
+local busySince, lastWord = nil, -math.huge
+function ns.Ready()
+	if U.Clean(U.Safe(ns.AH.IsThrottledMessageSystemReady)) then
+		busySince = nil
+		return true
+	end
+	local now = GetTime()
+	busySince = busySince or now
+	return now - math.max(busySince, lastWord) > STUCK
+end
+-- (called by the throttle's words, below)
+function ns.HeardThrottle(ready)
+	lastWord = GetTime()
+	if ready then busySince = nil end
+end
 
 local window, reopen, money
 local pages, order = {}, {}
@@ -475,6 +491,11 @@ function ns.Listen(event, handler)
 	ns.Events[event] = ns.Events[event] or {}
 	table.insert(ns.Events[event], handler)
 end
+for _, event in ipairs({ "AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED", "AUCTION_HOUSE_THROTTLED_MESSAGE_SENT",
+	"AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED", "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" }) do
+	ns.Listen(event, function() ns.HeardThrottle(false) end)
+end
+ns.Listen("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() ns.HeardThrottle(true) end)
 
 -- The pages' events: heard at the auction house, let go when it closes.
 function ns.Hear(on)
@@ -493,6 +514,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 	if event == "AUCTION_HOUSE_SHOW" then
 		if not ns.On() then return end
 		atAuction = true
+		ns.HeardThrottle(true) -- (a new visit starts clean)
 		ns.Hear(true)
 		-- (the cut of this auction house: a neutral one takes more)
 		ns.SetCut(ns.NeutralHouse())

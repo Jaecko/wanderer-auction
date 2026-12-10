@@ -83,19 +83,45 @@ end
 
 -- The actions ------------------------------------------------------------------------------------------
 
-local function Cancel(entry)
-	local cost = Clean(Safe(AH.GetCancelCost, entry.auctionID)) or 0
-	Skin.Ask(L.CONFIRM_CANCEL:format(entry.link or entry.name, U.Coins(cost)), function()
-		canceling = entry.link or entry.name
-		Safe(AH.CancelAuction, entry.auctionID)
-	end)
+local takeBack = { on = false, aside = {}, done = 0 } -- (the queue card, below)
+
+-- The game will not cancel it from Wanderer: nothing left waiting, said with the item's link, the game's own
+-- window shown, where the player cancels it (its Auctions tab).
+local function CancelInGame(name)
+	canceling, takeBack.at = nil, nil
+	ns.DoInGame(L.CANCEL_GAME:format(name))
 end
+
+-- The cancel sent, in the player's click. The game's word (AUCTION_CANCELED) lets it go; never waited for forever.
+local CANCEL_WAIT = 15 -- seconds
+local cancelingAt = 0
+local function SendCancel(entry)
+	local name = entry.link or entry.name
+	canceling, cancelingAt = name, GetTime()
+	local ran, refused = ns.Call("CancelAuction", entry.auctionID)
+	if refused or not ran then
+		CancelInGame(name)
+		return false
+	end
+	C_Timer.After(CANCEL_WAIT + 0.1, function()
+		if canceling == name and GetTime() - cancelingAt > CANCEL_WAIT then canceling = nil end
+	end)
+	return true
+end
+
+local function Cancel(entry)
+	-- (the game refused a cancel from here before: straight to its window)
+	if ns.Restricted("cancel") then return CancelInGame(entry.link or entry.name) end
+	local cost = Clean(Safe(AH.GetCancelCost, entry.auctionID)) or 0
+	Skin.Ask(L.CONFIRM_CANCEL:format(entry.link or entry.name, U.Coins(cost)), function() SendCancel(entry) end)
+end
+
+ns.FollowCancel = function(entry) return Cancel(entry) end -- (tests)
 
 -- Taking back what is cheaper elsewhere, in a queue card (as selling everything): one cancel per click, its
 -- deposit said first. Only an auction worth it is offered: reposted at the cheapest price now, it would bring
 -- more than a merchant gives by more than the deposit lost. Never by itself.
 local CARD_WIDTH = 380
-local takeBack = { on = false, aside = {}, done = 0 }
 
 -- What taking it back costs and brings: { lowest, cost, gain }, or nil when not worth it.
 local function Worth(entry)
@@ -168,9 +194,10 @@ local function CancelNext()
 	local item = TakeBackItems()[1]
 	if not item then return end
 	if item.entry.auctionID ~= takeBack.shown then return UpdateTakeBack() end
-	canceling, takeBack.at = item.entry.link or item.entry.name, GetTime()
+	if ns.Restricted("cancel") then return CancelInGame(item.entry.link or item.entry.name) end
+	takeBack.at = GetTime()
 	takeBack.auction = item.entry.auctionID
-	Safe(AH.CancelAuction, item.entry.auctionID)
+	if not SendCancel(item.entry) then return UpdateTakeBack() end
 	UpdateTakeBack()
 	-- (unanswered: the button given back once the wait is over)
 	C_Timer.After(10.1, UpdateTakeBack)
@@ -279,7 +306,7 @@ local function State(entry)
 		return L.CHIP_LEADING, "green", entry.buyout and L.BUY_AT:format(U.Coins(entry.buyout)), function() Buyout(entry) end
 	end
 	if entry.sold then return L.CHIP_SOLD, "blue" end
-	local cancel = Clean(Safe(AH.CanCancelAuction, entry.auctionID)) and L.CANCEL_BUTTON or nil
+	local cancel = Clean(Safe(AH.CanCancelAuction, entry.auctionID)) and (ns.Restricted("cancel") and L.CANCEL_IN_GAME or L.CANCEL_BUTTON) or nil
 	local lowest = Undercut(entry)
 	if lowest then
 		-- Cheaper elsewhere; below a merchant's price there, not worth following.
@@ -500,6 +527,13 @@ function ns.OnArrive()
 	QueryBids()
 end
 
+-- (the game says an auction house error: no cancel left waiting for its word)
+ns.Listen("AUCTION_HOUSE_SHOW_ERROR", function()
+	if not (canceling or takeBack.at) then return end
+	canceling, takeBack.at = nil, nil
+	UpdateTakeBack()
+end)
+table.insert(ns.buyModeHooks, function() if list and list:IsVisible() then Draw() end end)
 ns.Listen("OWNED_AUCTIONS_UPDATED", ReadOwned)
 ns.Listen("BIDS_UPDATED", ReadBids)
 ns.Listen("AUCTION_CANCELED", function()
