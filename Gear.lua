@@ -24,7 +24,7 @@ local LOAD_WAIT, LOAD_STEP = 30, 2 -- seconds the items the game did not know ye
 local ARMOR_CLASS, WEAPON_CLASS = 4, 2
 local CARD_W, CARD_H, CARD_GAP = 196, 42, 6 -- a place of the sheet
 local DOLL_W = 640 -- the sheet's width (two columns, the model between them)
-local OTHERS_MOST = 6 -- other choices listed for a place
+local OTHERS_MOST = 6 -- other choices listed for a place (more of them: a page of them, the last line to the next page)
 local VALUE_FLOOR = 0.5 -- the best value: only among pieces bringing at least this share of the biggest gain
 
 local PLACE = { INVTYPE_ROBE = "INVTYPE_CHEST", INVTYPE_RANGEDRIGHT = "INVTYPE_RANGED" }
@@ -520,13 +520,27 @@ local function DrawDetail()
 	detail.net.value:SetText(U.Coins(pick.net))
 	detail.buy:SetEnabled(ns.AtAuction())
 	-- The other choices for this place, the shown one in gold.
-	local others = entry.others or {}
-	detail.othersCaps:SetShown(others[2] ~= nil)
+	local all = entry.others or {}
+	local paged = #all > OTHERS_MOST
+	local per = paged and OTHERS_MOST - 1 or #all
+	-- (another place, or the list got shorter: the first page)
+	if detail.othersFor ~= place or not paged or (detail.othersPage or 0) * per >= #all then detail.othersPage = 0 end
+	detail.othersFor = place
+	local first = (detail.othersPage or 0) * per
+	local others = { unpack(all, first + 1, first + per) }
+	detail.othersCaps:SetShown(all[2] ~= nil)
 	for index, row in ipairs(detail.others) do
 		local piece = others[index]
-		row.piece = piece
-		row:SetShown(piece ~= nil and others[2] ~= nil)
-		if piece then
+		local more = paged and index == OTHERS_MOST
+		row.piece, row.more = piece, more or nil
+		row:SetShown((piece ~= nil or more) and all[2] ~= nil)
+		if more then
+			local left = #all - first - per
+			row.name:SetText(Skin.Colorize(left > 0 and L.GEAR_OTHERS_MORE:format(left) or L.GEAR_OTHERS_FIRST, "muted"))
+			row.gain:SetText("")
+			row.price:SetText("")
+			row.mark:Hide()
+		elseif piece then
 			row.name:SetText(piece.name)
 			Skin.Quality(row.name, piece.quality)
 			row.gain:SetText(ns.GearPercent(piece.gain))
@@ -778,8 +792,13 @@ local function Build(built)
 		row.name:SetJustifyH("LEFT")
 		if row.name.SetWordWrap then row.name:SetWordWrap(false) end
 		row:SetScript("OnClick", function(self)
-			if not self.piece then return end
 			Skin.Play("click")
+			-- (the last line of a long list: the next pieces, after the last ones the first again)
+			if self.more then
+				detail.othersPage = (detail.othersPage or 0) + 1
+				return Draw()
+			end
+			if not self.piece then return end
 			overrides[chosenPlace] = self.piece.link
 			Draw()
 		end)
