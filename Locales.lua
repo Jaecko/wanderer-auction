@@ -401,6 +401,16 @@ local LOCALES = {
 		CANCEL_GAME = "The game does not let Wanderer cancel %s. Cancel it in the game's own window (its Auctions tab), shown now.",
 		CANCEL_IN_GAME = "In game",
 		RESTRICTED_KEPT = "The game refused %s from Wanderer (%s): it is done in the game's own window. Type /wauction buy retry to try again from Wanderer.",
+		LEDGER_MERCHANT = "Sell it to a merchant: %s right away, more than here.",
+		LEDGER_MERCHANT_LOST = "Back %d times, %s of deposits lost. Sell it to a merchant (%s): even sold here, you would earn less.",
+		LEDGER_BACK = "Already back %d times, %s of deposits lost.",
+		LEDGER_BACK_ONLY = "Already back unsold %d times.",
+		LEDGER_LAST = "One more return and the merchant paid better.",
+		LEDGER_LEFT = "Still worth it for %d more returns.",
+		LEDGER_TOTAL = "Auction sales: %s received, %s of deposits lost.",
+		LEDGER_ROW = "%s: back %d times, %s lost, %d sold.",
+		LEDGER_SAY = "%s came back %d times (%s of deposits lost): a merchant now pays better.",
+		LEDGER_TIP = "Auction house: back %d times, %s of deposits lost.",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

@@ -509,6 +509,10 @@ function UpdateSale()
 	-- (the cut: a neutral auction house takes more)
 	detail.netLabel:SetText(L.SELL_NET:format(ns.CutPercent()))
 	detail.deposit:SetText(deposit and U.Coins(deposit) or "")
+	-- (what came back before, and whether a merchant would do better)
+	local advice, mood = ns.VerdictText(selected.id, Vendor(selected), price, quantity, deposit)
+	detail.verdict:SetText(advice or "")
+	if advice then detail.verdict:SetTextColor(Skin.RGB(mood)) end
 	-- (an item's starting bid, said: nothing hidden; a commodity has none)
 	local bid = not selected.commodity and price > 0 and StartBid(price) or nil
 	detail.bid:SetText(bid and U.Coins(bid) or "")
@@ -917,9 +921,14 @@ local function Build(page)
 	detail.ahead:SetPoint("TOPLEFT", detail.why, "BOTTOMLEFT", 0, -4)
 	detail.usual = Skin.Text(frame, "GameTooltipTextSmall", "muted")
 	detail.usual:SetPoint("TOPLEFT", detail.ahead, "BOTTOMLEFT", 0, -4)
+	-- Marchand or auction house, from the sales book.
+	detail.verdict = Skin.Text(frame, "GameTooltipTextSmall", "gold")
+	detail.verdict:SetPoint("TOPLEFT", detail.usual, "BOTTOMLEFT", 0, -6)
+	detail.verdict:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+	detail.verdict:SetJustifyH("LEFT")
 	-- How many, how long.
 	local qtyCaps = Skin.Caps(frame, L.SELL_QUANTITY)
-	qtyCaps:SetPoint("TOPLEFT", detail.usual, "BOTTOMLEFT", 0, -18)
+	qtyCaps:SetPoint("TOPLEFT", detail.verdict, "BOTTOMLEFT", 0, -14)
 	detail.qtyBox = Skin.CreateInput(frame, nil, 5)
 	detail.qtyBox:SetSize(70, 32)
 	if detail.qtyBox.SetNumeric then detail.qtyBox:SetNumeric(true) end

@@ -1,3 +1,8 @@
+# Wanderer Auction 1.3.19
+
+### New
+- Sales book: what you post is followed to the mailbox (sold, expired or canceled). When an item keeps coming back, the sale card says how much in deposits it cost, how many more returns it can take, and when a merchant pays better. The same is said over the item, and /wauction sales sums it up.
+
 # Wanderer Auction 1.3.17
 
 ### Fixed

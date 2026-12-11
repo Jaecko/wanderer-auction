@@ -37,6 +37,8 @@ end
 -- A debug session (Debug.lua): off, nothing written, until that file says otherwise.
 ns.debugging = false
 function ns.Debug() end
+-- (the sales book, Ledger.lua: silent until that file says otherwise)
+function ns.VerdictText() end
 
 -- Wanderer Bags there (its marks: what "made junk" works with).
 function ns.BagsLoaded()
@@ -610,6 +612,13 @@ function ns.InitTooltip()
 		if entry then
 			local gold = W.Skin.COLORS.gold
 			tooltip:AddLine((entry.keep and L.TOOLTIP_KEEP or L.TOOLTIP_SHOPPING):format(Carried(id), entry.count or 1), gold[1], gold[2], gold[3])
+			added = true
+		end
+		-- Came back unsold before: said wherever the item is, at the merchant too.
+		local past = id and ns.History and ns.History(id)
+		if past and past.sinceTimes > 0 then
+			local warn = W.Skin.COLORS.gold
+			tooltip:AddLine(past.since > 0 and L.LEDGER_TIP:format(past.sinceTimes, U.Coins(past.since)) or L.LEDGER_BACK_ONLY:format(past.sinceTimes), warn[1], warn[2], warn[3])
 			added = true
 		end
 		-- (the price first: most items have none, nothing more asked then)
