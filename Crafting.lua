@@ -214,7 +214,7 @@ local function Build()
 		if missing[1] then
 			lines[#lines + 1] = L.CRAFT_SHOP_DESC
 			for _, item in ipairs(missing) do
-				lines[#lines + 1] = L.POST_WHAT:format(item.lack, U.ItemName(item.id) or ("#" .. item.id))
+				lines[#lines + 1] = L.POST_WHAT:format(item.lack, (ns.ItemLabel(item.id)))
 			end
 		end
 		-- (what one making costs and brings, when every price is known)

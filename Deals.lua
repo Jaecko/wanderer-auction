@@ -46,7 +46,7 @@ local function VendorOf(id)
 end
 ns.DealVendor = VendorOf
 
-local function ItemName(id) return U.ItemName(id) or ("#" .. id) end
+local function ItemName(id) return (ns.ItemLabel(id)) end
 
 -- An item's key as the auction house wants it, kept as plain numbers.
 local function PlainKey(key)
@@ -143,9 +143,8 @@ local function Gather()
 	rows = {}
 	for id, deal in pairs(ns.Deals()) do
 		local name, link, quality = U.ItemInfo(id)
-		name = name or U.ItemName(id)
-		if not name then U.LoadItem(id) end
-		rows[#rows + 1] = { id = id, name = name or ("#" .. id), link = link, quality = quality or U.ItemQuality(id) or 1,
+		name = name or U.ItemName(id) or (ns.ItemLabel(id))
+		rows[#rows + 1] = { id = id, name = name, link = link, quality = quality or U.ItemQuality(id) or 1,
 			icon = U.ItemIcon(id), commodity = deal.commodity, key = deal.key }
 	end
 	-- (what brings the most first, then by name)

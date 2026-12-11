@@ -114,7 +114,7 @@ local function Ask(id, keep)
 	local stack = U.ItemMaxStack(id)
 	local default = entry and entry.count or (stack > 1 and stack or Carried(id) + 1)
 	local prompt = keep and L.LIST_KEEP_HOW_MANY or L.LIST_HOW_MANY
-	Skin.AskText(prompt:format(U.ItemName(id) or ("#" .. id)), tostring(default), function(text)
+	Skin.AskText(prompt:format((ns.ItemLabel(id))), tostring(default), function(text)
 		local count = tonumber(text)
 		if count and count > 0 then ns.SetShopping(id, math.floor(count), nil, keep) end
 	end, 5)

@@ -395,8 +395,15 @@ function ns.BuyCap(gold)
 	return tonumber(mine.buyCap) or 5
 end
 
--- An item's name, or its number while the game has not sent it.
-local function ItemName(id) return U.ItemName(id) or ("#" .. id) end
+-- An item's name for a screen: the game's, else the one kept, else "..." while it is fetched (Wanderer's
+-- Util.ItemLabel, an older Wanderer: asked for here); never its number. redraw: called when the name arrives.
+function ns.ItemLabel(id, redraw)
+	if U.ItemLabel then return U.ItemLabel(id, redraw) end
+	local name = U.ItemName(id)
+	if not name then U.LoadItem(id) end
+	return name or "...", name ~= nil
+end
+local function ItemName(id) return (ns.ItemLabel(id)) end
 
 -- Asked from another addon (Wanderer Bags, Quests, Wanderer's reminders): true while Auction is on; switched off,
 -- nothing taken and said so (unless quiet), as its list's window does.
@@ -445,9 +452,8 @@ function ns.ShoppingRows()
 	local rows = {}
 	for id, wanted in pairs(ns.Shopping()) do
 		local name, link, quality = U.ItemInfo(id)
-		name = name or U.ItemName(id)
-		if not name then U.LoadItem(id) end
-		rows[#rows + 1] = { id = id, name = name or ("#" .. id), link = link, want = wanted.count or 1, have = Carried(id),
+		name = name or U.ItemName(id) or (ns.ItemLabel(id))
+		rows[#rows + 1] = { id = id, name = name, link = link, want = wanted.count or 1, have = Carried(id),
 			note = wanted.note, keep = wanted.keep or false, max = wanted.max, quality = quality or U.ItemQuality(id) or 1,
 			icon = U.ItemIcon(id) }
 	end
@@ -626,13 +632,18 @@ end
 -- is heard as ADDON_ACTION_BLOCKED or ADDON_ACTION_FORBIDDEN, for Wanderer Auction (or Wanderer, whose question's
 -- button runs it), possibly named "UNKNOWN()". Then it is kept for the account, per kind (buy, post, confirm,
 -- cancel): that kind's buttons give the item as a link in the chat and show the game's own window, where the
--- player does it. "/wauction buy" tells where it stands, "/wauction buy retry" tries again from Wanderer.
+-- player does it. WoW Forever refuses purchases, confirmations and cancels every time, so those three kinds are
+-- refused from the start (DEFAULT_REFUSED: the function is never called, no red error of the game for a new player);
+-- only a sale (post) is tried. "/wauction buy" tells where it stands; "/wauction buy retry" lifts the default and
+-- tries each kind once again from Wanderer (refused again, it is kept and the call is never made again).
 local KIND_OF = {
 	PlaceBid = "buy", StartCommoditiesPurchase = "buy", ConfirmCommoditiesPurchase = "buy",
 	PostItem = "post", PostCommodity = "post", ConfirmPostItem = "confirm", ConfirmPostCommodity = "confirm",
 	CancelAuction = "cancel",
 }
 local KINDS = { "buy", "post", "confirm", "cancel" }
+local DEFAULT_REFUSED = { buy = true, confirm = true, cancel = true }
+local DEFAULT_KEPT = { refused = true, action = "", when = "", default = true }
 local refusedNow = false
 ns.buyModeHooks = {} -- what to redraw when the mode changes (the buttons' words)
 
@@ -646,7 +657,10 @@ function ns.Restricted(kind)
 	local state = PurchaseState()
 	local kept
 	if kind == "buy" then kept = state.purchase else kept = type(state.restricted) == "table" and state.restricted[kind] or nil end
-	return type(kept) == "table" and kept.refused and kept or nil
+	if type(kept) == "table" and kept.refused then return kept end
+	-- (no refusal kept yet: the game's known answer, until a retry is asked for)
+	if DEFAULT_REFUSED[kind] and not state.tryDirect then return DEFAULT_KEPT end
+	return nil
 end
 function ns.BuyRefused() return ns.Restricted("buy") end
 function ns.BuyDirect() return ns.Restricted("buy") == nil end
@@ -677,7 +691,7 @@ ns.BuyRefusedNow = function(action) Refused(action, "buy") end -- (tests)
 -- "/wauction buy retry": everything done from Wanderer again (refused again, it falls back again).
 function ns.BuyRetry()
 	local state = PurchaseState()
-	state.purchase, state.restricted = nil, nil
+	state.purchase, state.restricted, state.tryDirect = nil, nil, true
 	if W and W.Print then W.Print(L.PURCHASE_RETRY) end
 	ModeChanged()
 end
@@ -686,10 +700,12 @@ end
 function ns.BuyReport()
 	if not (W and W.Print) then return end
 	local kept = ns.Restricted("buy")
-	if kept then W.Print(L.PURCHASE_GAME:format(kept.when ~= "" and kept.when or "?")) else W.Print(L.PURCHASE_DIRECT) end
+	if kept and kept.default then W.Print(L.PURCHASE_DEFAULT)
+	elseif kept then W.Print(L.PURCHASE_GAME:format(kept.when ~= "" and kept.when or "?"))
+	else W.Print(L.PURCHASE_DIRECT) end
 	for _, kind in ipairs(KINDS) do
 		local other = kind ~= "buy" and ns.Restricted(kind)
-		if other then W.Print(L.RESTRICTED_KEPT:format(other.action, other.when ~= "" and other.when or "?")) end
+		if other and not other.default then W.Print(L.RESTRICTED_KEPT:format(other.action, other.when ~= "" and other.when or "?")) end
 	end
 end
 
@@ -700,6 +716,8 @@ local lastKind, calledAt = "buy", -math.huge -- (what was last called, and when:
 local REFUSAL_WINDOW = 2 -- seconds
 function ns.Call(name, ...)
 	local kind = KIND_OF[name] or "buy"
+	-- (refused already, by default or kept: never asked again, the caller gives it in the game's window)
+	if ns.Restricted(kind) then return true, true, nil end
 	refusedNow, lastKind, calledAt = false, kind, GetTime()
 	local ran, answer = pcall(ns.AH[name], ...)
 	if not ran and not refusedNow and kind == "buy" then Refused("error: " .. tostring(name), kind) end

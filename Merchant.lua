@@ -85,7 +85,7 @@ local function BuyAll()
 	end
 	if total > (Clean(Safe(GetMoney)) or 0) then return W.Print(L.AUTOBUY_NO_MONEY:format(U.Coins(total))) end
 	local said = {}
-	for _, lot in ipairs(lots) do said[#said + 1] = L.POST_WHAT:format(lot.count, U.ItemName(lot.id) or ("#" .. lot.id)) end
+	for _, lot in ipairs(lots) do said[#said + 1] = L.POST_WHAT:format(lot.count, (ns.ItemLabel(lot.id))) end
 	-- (one after the other, each once the last one is asked: Wanderer's purchases; said once all are asked,
 	-- the merchant still there: none was cut short)
 	buyingAll = true

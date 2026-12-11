@@ -76,7 +76,7 @@ end
 local function Said()
 	local words = {}
 	for id, count in pairs(taken or {}) do
-		words[#words + 1] = L.POST_WHAT:format(count, U.ItemName(id) or ("#" .. id))
+		words[#words + 1] = L.POST_WHAT:format(count, (ns.ItemLabel(id)))
 	end
 	if words[1] then W.Print(L.FROMBANK_DONE:format(table.concat(words, ", "))) end
 end

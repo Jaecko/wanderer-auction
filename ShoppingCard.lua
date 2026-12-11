@@ -154,7 +154,7 @@ function Fill()
 			ns.BuyItem(id, U.ItemName(id))
 		end }
 	end
-	card:Fill({ title = name or U.ItemName(id) or ("#" .. id), quality = quality, icon = U.ItemIcon(id), now = now,
+	card:Fill({ title = name or (ns.ItemLabel(id)), quality = quality, icon = U.ItemIcon(id), now = now,
 		tiles = Tiles(id, entry), body = card.panel == "max" and card.highest or card.counter, bodyHeight = BODY_HEIGHT,
 		bodyBelow = true, rows = rows, keys = L.CARD_KEYS, onKey = OnKey })
 	if link == nil and not name then U.LoadItem(id) end
