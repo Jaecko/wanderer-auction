@@ -23,101 +23,217 @@ local function Book()
 	return book
 end
 
-local function Item(id)
+-- An item's own key: its id, and its suffix when it has one ("of Stamina" and "of Spirit" are two items).
+local function Key(link)
+	if type(link) == "number" then return link end
+	if type(link) ~= "string" then return nil end
+	local id, suffix = link:match("item:(%d+):[^:|]*:[^:|]*:[^:|]*:[^:|]*:[^:|]*:(%-?%d+)")
+	if id and suffix ~= "0" then return id .. ":" .. suffix end
+	return tonumber(id or link:match("item:(%d+)"))
+end
+ns.ItemKey = Key
+
+-- Each copy followed by itself, in batches of copies with the same story: out (listed now: n, dep paid each,
+-- lost each, times back), pool (back in your hands: n, lost each, times). Identical copies are interchangeable.
+local function Item(key, make)
 	local items = Book().items
-	local item = items[id]
+	local item = items[key]
+	-- (a suffixed item first written under its bare id: taken over)
+	if not item and type(key) == "string" then
+		local bare = tonumber(key:match("^%d+"))
+		item = items[bare]
+		if item then items[bare], items[key] = nil, item end
+	end
 	if not item then
-		item = { posted = 0, deposit = 0, sold = 0, earned = 0, back = 0, times = 0, lost = 0, since = 0, sinceTimes = 0 }
-		items[id] = item
+		if not make then return nil end
+		item = { sold = 0, earned = 0, back = 0, times = 0, lost = 0, out = {}, pool = {} }
+		items[key] = item
+	end
+	-- (written before the copies were followed one by one)
+	if not item.pool then
+		item.out, item.pool = {}, {}
+		local posted, back = item.posted or 0, item.back or 0
+		if posted > 0 then
+			local each = (item.deposit or 0) / posted
+			local again = math.min(back, posted)
+			if again > 0 then item.out[#item.out + 1] = { n = again, dep = each, lost = each, times = 1, at = time() } end
+			if posted > again then item.out[#item.out + 1] = { n = posted - again, dep = each, lost = 0, times = 0, at = time() } end
+		elseif back > 0 then
+			item.pool[1] = { n = back, lost = 0, times = 1, at = time() }
+		end
+		item.posted, item.deposit, item.since, item.sinceTimes, item.lastBack = nil, nil, nil, nil, nil
+	end
+	for i = #item.pool, 1, -1 do
+		if time() - (item.pool[i].at or 0) > FORGET then table.remove(item.pool, i) end
 	end
 	return item
 end
 
--- What is known of an item, or nil.
-function ns.History(id)
-	local item = Book().items[tonumber(id) or -1]
-	if item and item.lastBack and time() - item.lastBack > FORGET then item.since, item.sinceTimes, item.lastBack = 0, 0, nil end
-	return item
+function ns.History(link)
+	local key = Key(link)
+	return key and Item(key) or nil
 end
 
-function ns.Posted(id, name, quantity, deposit)
-	id, quantity = tonumber(id), tonumber(quantity) or 1
-	if not id then return end
-	local item = Item(id)
-	item.posted = item.posted + quantity
-	item.deposit = item.deposit + (tonumber(deposit) or 0)
-	if type(name) == "string" and name ~= "" then Book().names[name] = id end
+-- Up to count copies taken from batches, in their order: the batches taken, and how many were missing.
+local function Take(list, count)
+	local taken = {}
+	while count > 0 and list[1] do
+		local batch = list[1]
+		local n = math.min(batch.n, count)
+		taken[#taken + 1] = { n = n, dep = batch.dep, lost = batch.lost, times = batch.times }
+		batch.n, count = batch.n - n, count - n
+		if batch.n <= 0 then table.remove(list, 1) end
+	end
+	return taken, count
 end
 
-function ns.Sold(id, quantity, earned)
-	local item = Item(id)
+-- have: how many copies you carried as you posted.
+function ns.Posted(link, name, quantity, deposit, have)
+	local key = Key(link)
+	quantity = tonumber(quantity) or 1
+	if not key or quantity <= 0 then return end
+	local item = Item(key, true)
+	local each = (tonumber(deposit) or 0) / quantity
+	-- (the copy that cost least goes up again first: the others are the merchant's)
+	table.sort(item.pool, function(a, b) return a.lost < b.lost end)
+	-- (a copy never listed among them goes first: those back are for the advice to settle)
+	local pooled = 0
+	for _, batch in ipairs(item.pool) do pooled = pooled + batch.n end
+	local fresh = math.max(0, math.min(quantity, (tonumber(have) or 0) - pooled))
+	local taken, new = Take(item.pool, quantity - fresh)
+	new = new + fresh
+	if new > 0 then taken[#taken + 1] = { n = new, lost = 0, times = 0 } end
+	for _, batch in ipairs(taken) do
+		-- (back before the book was kept, its deposit unknown: taken as today's)
+		local lost = batch.lost == 0 and batch.times * each or batch.lost
+		item.out[#item.out + 1] = { n = batch.n, dep = each, lost = lost, times = batch.times, at = time() }
+	end
+	if type(name) == "string" and name ~= "" then Book().names[name] = key end
+end
+
+function ns.Sold(link, quantity, earned)
+	local key = Key(link) or link
+	local item = Item(key, true)
 	item.sold = item.sold + quantity
 	item.earned = item.earned + earned
-	item.since, item.sinceTimes, item.lastBack = 0, 0, nil
+	Take(item.out, quantity)
 end
 
--- Came back unsold: its share of the deposits paid for it, lost. The copper lost.
-function ns.CameBack(id, quantity)
-	local item = Item(id)
-	local lost = item.posted > 0 and math.floor(item.deposit / item.posted * quantity + 0.5) or 0
+-- Came back unsold: each copy carries its own deposit, lost. The copper lost this time.
+function ns.CameBack(link, quantity)
+	local key = Key(link)
+	if not key then return 0 end
+	local item = Item(key, true)
+	local taken, unknown = Take(item.out, quantity)
+	if unknown > 0 then taken[#taken + 1] = { n = unknown, dep = 0, lost = 0, times = 0 } end
+	local now = 0
+	for _, batch in ipairs(taken) do
+		local dep = batch.dep or 0
+		now = now + dep * batch.n
+		item.pool[#item.pool + 1] = { n = batch.n, lost = batch.lost + dep, times = batch.times + 1, at = time() }
+		if dep > 0 then item.lastDeposit = dep end
+	end
+	now = math.floor(now + 0.5)
 	item.back = item.back + quantity
 	item.times = item.times + 1
-	item.lost = item.lost + lost
-	item.since = item.since + lost
-	item.sinceTimes = item.sinceTimes + 1
-	item.lastBack = time()
-	return lost
+	item.lost = item.lost + now
+	return now
 end
 
--- Sold at a merchant: that story is over.
-function ns.GaveUp(id)
-	local item = Book().items[id]
-	if item then item.since, item.sinceTimes, item.lastBack = 0, 0, nil end
+-- Sold at a merchant: the copies that had cost most are the ones gone.
+function ns.GaveUp(link, quantity)
+	local item = ns.History(link)
+	if not item then return end
+	table.sort(item.pool, function(a, b) return a.lost > b.lost end)
+	Take(item.pool, quantity or 1)
 end
 
 -- The advice ------------------------------------------------------------------------------------------------------
 
--- Putting quantity of an item up at price (each), with this deposit, against selling it all to a merchant.
--- "merchant": even sold now, less than a merchant once the deposits already lost are counted. "risk": left, how
--- many more times it may come back before the merchant wins. Nil: nothing worth saying.
-function ns.Verdict(id, vendor, price, quantity, deposit)
-	vendor, price, quantity, deposit = tonumber(vendor) or 0, tonumber(price) or 0, tonumber(quantity) or 1, tonumber(deposit) or 0
-	local item = ns.History(id)
-	local past, times = item and item.since or 0, item and item.sinceTimes or 0
-	if vendor <= 0 or price <= 0 then return nil, past, times end
-	local margin = ns.Net(price * quantity) - vendor * quantity - past
-	if margin <= 0 then return "merchant", past, times end
-	local left = deposit > 0 and math.floor((margin - 1) / deposit) or nil
-	if times > 0 or (left and left <= 3) then return "risk", past, times, left end
-	return nil, past, times
+-- One copy put up at price, with this deposit, having already lost that much: against the merchant. Its margin
+-- (0 or less: the merchant), and how many more times it may come back before the merchant wins.
+function ns.Verdict(vendor, price, lost, deposit)
+	local margin = math.floor(ns.Net(price) - vendor - lost)
+	if margin <= 0 then return margin end
+	return margin, deposit > 0 and math.floor((margin - 1) / deposit) or nil
 end
 
--- The advice in words, and its tone; nil when there is nothing to say.
-function ns.VerdictText(id, vendor, price, quantity, deposit)
-	local verdict, past, times, left = ns.Verdict(id, vendor, price, quantity, deposit)
-	if verdict == "merchant" then
-		local total = U.Coins((tonumber(vendor) or 0) * (tonumber(quantity) or 1))
-		if past > 0 then return L.LEDGER_MERCHANT_LOST:format(times, U.Coins(past), total), "bad" end
-		return L.LEDGER_MERCHANT:format(total), "bad"
+-- The copies you have, by story, the most costly first: { n, lost, times }; never back: times 0.
+function ns.Copies(link, have)
+	local item = ns.History(link)
+	local list, left = {}, have or math.huge
+	if item then
+		table.sort(item.pool, function(a, b) return a.lost > b.lost end)
+		for _, batch in ipairs(item.pool) do
+			if left <= 0 then break end
+			local n = math.min(batch.n, left)
+			local last = list[#list]
+			if last and last.lost == batch.lost and last.times == batch.times then last.n = last.n + n
+			else list[#list + 1] = { n = n, lost = batch.lost, times = batch.times } end
+			left = left - n
+		end
 	end
-	if times > 0 then
-		local said = past > 0 and L.LEDGER_BACK:format(times, U.Coins(past)) or L.LEDGER_BACK_ONLY:format(times)
-		if left == 0 then said = said .. " " .. L.LEDGER_LAST
-		elseif left then said = said .. " " .. L.LEDGER_LEFT:format(left) end
-		return said, left == 0 and "warn" or "gold"
+	if have and left > 0 then list[#list + 1] = { n = left, lost = 0, times = 0 } end
+	return list
+end
+
+local SHOWN = 3
+local function CopyLine(copy, vendor, price, deposit)
+	local lost = copy.lost > 0 and copy.lost or copy.times * deposit
+	local story = copy.times > 0 and L.LEDGER_COPY:format(copy.n, copy.times, U.Coins(math.floor(lost + 0.5))) or L.LEDGER_FRESH:format(copy.n)
+	local margin = ns.Verdict(vendor, price, lost, deposit)
+	return L.LEDGER_LINE:format(story, margin > 0 and L.LEDGER_TO_AH:format(U.Coins(margin)) or L.LEDGER_TO_MERCHANT), margin
+end
+
+-- The advice for the copies you hold, in words, and its tone. deposit: for one.
+function ns.VerdictText(link, vendor, price, have, deposit)
+	vendor, price, deposit = tonumber(vendor) or 0, tonumber(price) or 0, tonumber(deposit) or 0
+	if price <= 0 then return nil end
+	if vendor <= 0 then return L.LEDGER_NO_VENDOR, "gold" end
+	local copies = ns.Copies(link, have)
+	-- Never back: one plain sentence.
+	if not (copies[1] and copies[1].times > 0) then
+		local margin, left = ns.Verdict(vendor, price, 0, deposit)
+		if margin <= 0 then return L.LEDGER_MERCHANT:format(U.Coins(vendor)), "bad" end
+		local said = L.LEDGER_AH:format(U.Coins(margin))
+		if left == 0 then return said .. " " .. L.LEDGER_LAST, "warn" end
+		if left then said = said .. " " .. L.LEDGER_LEFT:format(left) end
+		return said, "good"
 	end
-	if verdict == "risk" then
-		return left == 0 and L.LEDGER_LAST or L.LEDGER_LEFT:format(left), "warn"
+	local lines, up, down = {}, false, false
+	for index = 1, math.min(#copies, SHOWN) do
+		local line, margin = CopyLine(copies[index], vendor, price, deposit)
+		lines[index] = line
+		if margin > 0 then up = true else down = true end
 	end
-	return nil
+	return table.concat(lines, "\n"), down and (up and "warn" or "bad") or "good"
+end
+
+-- Over an item that came back, wherever it is (bags, mail, merchant): one line per story.
+function ns.TooltipCopies(link)
+	local copies = ns.Copies(link)
+	if not copies[1] then return nil end
+	local id = U.ItemID(link)
+	local price, vendor = ns.Price(id), ns.Vendor(link)
+	local deposit = ns.History(link).lastDeposit or 0
+	local lines = {}
+	for index = 1, math.min(#copies, SHOWN) do
+		local copy = copies[index]
+		if price and vendor > 0 then
+			lines[index] = CopyLine(copy, vendor, price, deposit)
+		else
+			lines[index] = L.LEDGER_COPY:format(copy.n, copy.times, U.Coins(math.floor(copy.lost + 0.5)))
+		end
+	end
+	return lines
 end
 
 -- /wauction bilan: what was sold, what came back, what the deposits cost.
 function ns.LedgerReport()
 	local rows, earned, lost = {}, 0, 0
-	for id, item in pairs(Book().items) do
-		earned, lost = earned + item.earned, lost + item.lost
-		if item.times > 0 then rows[#rows + 1] = { id = id, item = item } end
+	for key, item in pairs(Book().items) do
+		earned, lost = earned + (item.earned or 0), lost + (item.lost or 0)
+		if (item.times or 0) > 0 then rows[#rows + 1] = { id = tonumber(tostring(key):match("^%d+")), item = item } end
 	end
 	table.sort(rows, function(a, b) return a.item.lost > b.item.lost end)
 	W.Print(L.LEDGER_TOTAL:format(U.Coins(earned), U.Coins(lost)))
@@ -152,7 +268,7 @@ local function ReadMail(index)
 		local pattern = Pattern(global)
 		if pattern and subject:match(pattern) then
 			local _, id, _, quantity = Safe(rawget(_G, "GetInboxItem"), index, 1)
-			id = tonumber(Clean(id))
+			id = Key(Clean(Safe(rawget(_G, "GetInboxItemLink"), index, 1))) or tonumber(Clean(id))
 			if not id then return nil end
 			return "back", id, math.max(1, tonumber(Clean(quantity)) or 1), 0
 		end
@@ -195,21 +311,17 @@ function ns.ReadSalesMail()
 					ns.Sold(id, quantity, earned)
 				else
 					ns.CameBack(id, quantity)
-					backs[id] = (backs[id] or 0) + quantity
+					local link = Clean(Safe(rawget(_G, "GetInboxItemLink"), index, 1))
+					if link then backs[link] = true end
 				end
 			end
 			matched[key .. "#" .. found] = true
 		end
 	end
-	-- Came back, and a merchant now does better: said once, as it arrives.
-	for id, quantity in pairs(backs) do
-		local price = ns.Price(id)
-		local _, link = U.ItemInfo(id)
-		local vendor = link and ns.Vendor(link) or 0
-		local item = ns.History(id)
-		if price and item.since > 0 and ns.Verdict(id, vendor, price, quantity, 0) == "merchant" then
-			W.Print(L.LEDGER_SAY:format(link, item.sinceTimes, U.Coins(item.since)))
-		end
+	-- Came back: what to do with it, said once as it arrives.
+	for link in pairs(backs) do
+		local lines = ns.TooltipCopies(link)
+		for _, line in ipairs(lines or {}) do W.Print(L.LEDGER_LINE:format(link, line)) end
 	end
 end
 
@@ -221,12 +333,13 @@ local function Asked(location, duration, quantity, commodity)
 	if not (location and ns.On()) then return end
 	local id = tonumber(Clean(Safe(C_Item and C_Item.GetItemID, location)))
 	if not id then return end
+	local link = Clean(Safe(C_Item and C_Item.GetItemLink, location))
 	local AH = C_AuctionHouse
 	local deposit
 	if commodity then deposit = Safe(AH.CalculateCommodityDeposit, id, duration, quantity)
 	else deposit = Safe(AH.CalculateItemDeposit, location, duration, quantity) end
-	pending = { id = id, name = Clean(Safe(C_Item and C_Item.GetItemName, location)), quantity = quantity,
-		deposit = tonumber(Clean(deposit)) or 0, at = GetTime() }
+	pending = { id = Key(link) or id, name = Clean(Safe(C_Item and C_Item.GetItemName, location)), quantity = quantity,
+		deposit = tonumber(Clean(deposit)) or 0, have = tonumber(Clean(Safe(C_Item and C_Item.GetItemCount, id))), at = GetTime() }
 end
 
 ns.AtStart(function()
@@ -243,8 +356,9 @@ ns.AtStart(function()
 			local merchant = rawget(_G, "MerchantFrame")
 			if not (merchant and merchant:IsShown()) then return end
 			local info = Safe(C_Container.GetContainerItemInfo, bag, slot)
-			local id = type(info) == "table" and tonumber(Clean(info.itemID))
-			if id then ns.GaveUp(id) end
+			if type(info) ~= "table" then return end
+			local link = Clean(info.hyperlink) or tonumber(Clean(info.itemID))
+			if link then ns.GaveUp(link, tonumber(Clean(info.stackCount))) end
 		end)
 	end
 	local events = CreateFrame("Frame")
@@ -252,7 +366,7 @@ ns.AtStart(function()
 	pcall(events.RegisterEvent, events, "MAIL_INBOX_UPDATE")
 	events:SetScript("OnEvent", function(_, event)
 		if event == "MAIL_INBOX_UPDATE" then return ns.ReadSalesMail() end
-		if pending and GetTime() - pending.at < 20 then ns.Posted(pending.id, pending.name, pending.quantity, pending.deposit) end
+		if pending and GetTime() - pending.at < 20 then ns.Posted(pending.id, pending.name, pending.quantity, pending.deposit, pending.have) end
 		pending = nil
 	end)
 end)

@@ -1,7 +1,7 @@
-# Wanderer Auction 1.3.19
+# Wanderer Auction 1.3.20
 
 ### New
-- Sales book: Wanderer Auction now follows what you post all the way to the mailbox (sold, expired or canceled). When an item keeps coming back unsold, its sale card says how much it has cost you in deposits, how many more returns it can take, and when a merchant pays better. The same advice shows over the item, and /wauction sales sums it all up.
+- Sales book: what you post is followed to the mailbox (sold, expired or canceled), copy by copy. For each one you hold, the sale card and its tooltip say whether to list it again or sell it to a merchant, with the deposits it already cost. /wauction sales sums it up.
 
 ### Fixed
 - Shopping list: an item never shows as a number ("#1708") any more. A discreet "..." waits for its name, and a name already seen shows at once.

@@ -614,11 +614,12 @@ function ns.InitTooltip()
 			tooltip:AddLine((entry.keep and L.TOOLTIP_KEEP or L.TOOLTIP_SHOPPING):format(Carried(id), entry.count or 1), gold[1], gold[2], gold[3])
 			added = true
 		end
-		-- Came back unsold before: said wherever the item is, at the merchant too.
-		local past = id and ns.History and ns.History(id)
-		if past and past.sinceTimes > 0 then
+		-- Came back unsold before: each copy's story, and what to do with it.
+		local shown, link = pcall(function() return select(2, tooltip:GetItem()) end)
+		if not (shown and type(link) == "string" and U.ItemID(link) == id) then link = id end
+		for _, line in ipairs(id and ns.TooltipCopies and ns.TooltipCopies(link) or {}) do
 			local warn = W.Skin.COLORS.gold
-			tooltip:AddLine(past.since > 0 and L.LEDGER_TIP:format(past.sinceTimes, U.Coins(past.since)) or L.LEDGER_BACK_ONLY:format(past.sinceTimes), warn[1], warn[2], warn[3])
+			tooltip:AddLine(line, warn[1], warn[2], warn[3])
 			added = true
 		end
 		-- (the price first: most items have none, nothing more asked then)
