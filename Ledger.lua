@@ -27,6 +27,8 @@ end
 local function Key(link)
 	if type(link) == "number" then return link end
 	if type(link) ~= "string" then return nil end
+	-- (a key already made: the mail's item found by its name in the book)
+	if link:match("^%d+:%-?%d+$") then return link end
 	local id, suffix = link:match("item:(%d+):[^:|]*:[^:|]*:[^:|]*:[^:|]*:[^:|]*:(%-?%d+)")
 	if id and suffix ~= "0" then return id .. ":" .. suffix end
 	return tonumber(id or link:match("item:(%d+)"))
@@ -49,17 +51,19 @@ local function Item(key, make)
 		item = { sold = 0, earned = 0, back = 0, times = 0, lost = 0, out = {}, pool = {} }
 		items[key] = item
 	end
-	-- (written before the copies were followed one by one)
+	-- (written before the copies were followed one by one: posted and back counted every listing ever made, sold
+	-- ones too; still listed, those neither sold nor back, the ones back first; back in hand, the rest of those back
+	-- since the last sale)
 	if not item.pool then
 		item.out, item.pool = {}, {}
 		local posted, back = item.posted or 0, item.back or 0
-		if posted > 0 then
-			local each = (item.deposit or 0) / posted
-			local again = math.min(back, posted)
-			if again > 0 then item.out[#item.out + 1] = { n = again, dep = each, lost = each, times = 1, at = time() } end
-			if posted > again then item.out[#item.out + 1] = { n = posted - again, dep = each, lost = 0, times = 0, at = time() } end
-		elseif back > 0 then
-			item.pool[1] = { n = back, lost = 0, times = 1, at = time() }
+		local each = posted > 0 and (item.deposit or 0) / posted or 0
+		local listed = math.max(0, posted - (item.sold or 0) - back)
+		local again = math.min(back, listed)
+		if again > 0 then item.out[#item.out + 1] = { n = again, dep = each, lost = each, times = 1, at = time() } end
+		if listed > again then item.out[#item.out + 1] = { n = listed - again, dep = each, lost = 0, times = 0, at = time() } end
+		if back > again and item.lastBack then
+			item.pool[1] = { n = back - again, lost = each, times = 1, at = item.lastBack }
 		end
 		item.posted, item.deposit, item.since, item.sinceTimes, item.lastBack = nil, nil, nil, nil, nil
 	end
@@ -213,7 +217,7 @@ end
 function ns.TooltipCopies(link)
 	local copies = ns.Copies(link)
 	if not copies[1] then return nil end
-	local id = U.ItemID(link)
+	local id = type(link) == "number" and link or U.ItemID(link)
 	local price, vendor = ns.Price(id), ns.Vendor(link)
 	local deposit = ns.History(link).lastDeposit or 0
 	local lines = {}
