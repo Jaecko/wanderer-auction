@@ -417,4 +417,5 @@ ns.LOCALES.esES = {
 		LEDGER_BUTTON = "Balance de ventas",
 		LEDGER_SHOW = "Mostrar",
 		LEDGER_BUTTON_DESC = "Escribe en el chat lo vendido, lo devuelto y los depósitos perdidos.",
+		SELL_QUEST_NOTE = "%s pide %d (tienes %d).",
 }

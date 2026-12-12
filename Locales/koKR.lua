@@ -417,4 +417,5 @@ ns.LOCALES.koKR = {
 		LEDGER_BUTTON = "판매 결산",
 		LEDGER_SHOW = "보기",
 		LEDGER_BUTTON_DESC = "팔린 것, 돌아온 것, 잃은 보증금을 대화창에 적습니다.",
+		SELL_QUEST_NOTE = "%s: %d개 필요 (보유 %d개).",
 }

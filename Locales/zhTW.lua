@@ -417,4 +417,5 @@ ns.LOCALES.zhTW = {
 		LEDGER_BUTTON = "銷售結算",
 		LEDGER_SHOW = "顯示",
 		LEDGER_BUTTON_DESC = "在聊天視窗列出已售出、被退回的物品和損失的保證金。",
+		SELL_QUEST_NOTE = "%s 需要 %d 個（你有 %d 個）。",
 }

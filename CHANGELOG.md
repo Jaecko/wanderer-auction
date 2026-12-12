@@ -1,3 +1,8 @@
+# Wanderer Auction 1.3.27
+
+### Fixed
+- An item you set aside "For the auction house" is now always offered on the Sell page, even when a quest of your log asks for it. The detail says which quest asks for it, and the first quantity is what lies beyond what the quest asks (all of it when nothing does).
+
 # Wanderer Auction 1.3.25
 
 ### New

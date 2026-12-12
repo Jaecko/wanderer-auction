@@ -420,6 +420,7 @@ local LOCALES = {
 		LEDGER_BUTTON = "Sales report",
 		LEDGER_SHOW = "Show",
 		LEDGER_BUTTON_DESC = "Writes in the chat what sold, what came back and the deposits lost.",
+		SELL_QUEST_NOTE = "%s asks for %d (you have %d).",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

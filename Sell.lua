@@ -71,7 +71,15 @@ end
 
 -- Your bags ---------------------------------------------------------------------------------------------------
 
--- Everything your bags can sell here (not what a quest asks): a commodity once (all its stacks), identical items
+-- What a quest of your log still asks you to carry: { quest, have, need } or nil (a finished objective asks nothing).
+-- (a quest filled but not handed in still needs its items: it keeps them too)
+local function ActiveQuestNeed(id)
+	return W.QuestNeed(id)
+end
+ns.SellQuestNeed = ActiveQuestNeed -- (tests)
+
+-- Everything your bags can sell here (not what a quest still asks, unless you set it aside for the auction house
+-- yourself: that choice wins, and the detail says so): a commodity once (all its stacks), identical items
 -- once (the same link), set aside for the auction house first; a title before each part.
 local function Read()
 	local found, commodities, items = {}, {}, {}
@@ -79,8 +87,9 @@ local function Read()
 	U.EachBagItem(function(bag, slot, info)
 		local id = Clean(info.itemID)
 		local location = ItemLocation and ItemLocation:CreateFromBagAndSlot(bag, slot)
+		local quest = id and ActiveQuestNeed(id)
 		if location and id and not Clean(info.isBound) and not NotForAuction(id) and not (pieces and pieces[id])
-			and W.QuestNeed(id) == nil and Clean(Safe(AH.IsSellItemValid, location, false)) then
+			and (not quest or Mark("IsForAuction", id)) and Clean(Safe(AH.IsSellItemValid, location, false)) then
 			local commodity = Clean(Safe(AH.GetItemCommodityStatus, location)) == COMMODITY
 			local count = Clean(info.stackCount) or 1
 			local link = Clean(info.hyperlink)
@@ -93,7 +102,7 @@ local function Read()
 			else
 				entry = { id = id, bag = bag, slot = slot, location = location, link = link, count = count, stacked = count > 1,
 					name = U.LinkName(link) or "", quality = Clean(info.quality) or 1, icon = Clean(info.iconFileID),
-					commodity = commodity, auction = Mark("IsForAuction", id) and true or false, slots = { { bag, slot } } }
+					commodity = commodity, quest = quest or nil, auction = Mark("IsForAuction", id) and true or false, slots = { { bag, slot } } }
 				found[#found + 1] = entry
 				if commodity then commodities[id] = entry elseif link then items[link] = entry end
 			end
@@ -187,7 +196,13 @@ local function Most(entry)
 end
 ns.PostCount = Most
 -- How many at first: all of a commodity, one of anything else.
-local function FirstQuantity(entry) return entry.commodity and Most(entry) or 1 end
+-- (a commodity a quest asks for, set aside by you: what lies beyond what the quest asks, else all of it)
+local function FirstQuantity(entry)
+	if not entry.commodity then return 1 end
+	local most, quest = Most(entry), entry.quest
+	local extra = quest and (quest.have or 0) - (quest.need or 0) or 0
+	return extra > 0 and math.min(extra, most) or most
+end
 
 local function Deposit(entry, duration, quantity)
 	if entry.commodity then return Clean(Safe(AH.CalculateCommodityDeposit, entry.id, duration, quantity)) end
@@ -509,6 +524,9 @@ function UpdateSale()
 	local words = {}
 	if usual then words[#words + 1] = L.SELL_USUAL:format(U.Coins(usual)) end
 	if cheapest and cheapest.offers then words[#words + 1] = L.SELLERS_CHEAPEST:format(cheapest.offers) end
+	-- (a quest asks for it: said, though you set it aside yourself)
+	local quest = selected.quest
+	if quest then words[#words + 1] = L.SELL_QUEST_NOTE:format(quest.quest or "", quest.need or 0, quest.have or 0) end
 	detail.usual:SetText(table.concat(words, "  ·  "))
 	-- The money.
 	local deposit = Deposit(selected, Duration(), quantity)
@@ -929,6 +947,8 @@ local function Build(page)
 	detail.ahead:SetPoint("TOPLEFT", detail.why, "BOTTOMLEFT", 0, -4)
 	detail.usual = Skin.Text(frame, "GameTooltipTextSmall", "muted")
 	detail.usual:SetPoint("TOPLEFT", detail.ahead, "BOTTOMLEFT", 0, -4)
+	detail.usual:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+	detail.usual:SetJustifyH("LEFT")
 	-- Marchand or auction house, from the sales book.
 	detail.verdict = Skin.Text(frame, "GameTooltipTextSmall", "gold")
 	detail.verdict:SetPoint("TOPLEFT", detail.usual, "BOTTOMLEFT", 0, -6)
@@ -1061,7 +1081,7 @@ local function LeftOutWhy(bag, slot)
 	if type(api) == "function" then ok, pieces = pcall(api) end
 	if ok and type(pieces) == "table" and pieces[id] then return L.SELL_LEFT_OUTFIT end
 	if NotForAuction(id) then return L.SELL_LEFT_KEPT end
-	if W.QuestNeed(id) ~= nil then return L.SELL_LEFT_QUEST end
+	if ActiveQuestNeed(id) ~= nil then return L.SELL_LEFT_QUEST end
 	return L.SELL_LEFT_OTHER
 end
 ns.SellLeftOutWhy = LeftOutWhy -- (tests)

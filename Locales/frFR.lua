@@ -417,4 +417,5 @@ ns.LOCALES.frFR = {
 		LEDGER_BUTTON = "Bilan des ventes",
 		LEDGER_SHOW = "Afficher",
 		LEDGER_BUTTON_DESC = "Écrit dans la discussion ce qui s'est vendu, ce qui est revenu et les dépôts perdus.",
+		SELL_QUEST_NOTE = "%s en demande %d (vous en avez %d).",
 }

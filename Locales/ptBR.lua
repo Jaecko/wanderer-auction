@@ -417,4 +417,5 @@ ns.LOCALES.ptBR = {
 		LEDGER_BUTTON = "Balanço de vendas",
 		LEDGER_SHOW = "Mostrar",
 		LEDGER_BUTTON_DESC = "Escreve no bate-papo o que foi vendido, o que voltou e os depósitos perdidos.",
+		SELL_QUEST_NOTE = "%s pede %d (você tem %d).",
 }

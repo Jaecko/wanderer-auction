@@ -417,4 +417,5 @@ ns.LOCALES.ruRU = {
 		LEDGER_BUTTON = "Отчёт о продажах",
 		LEDGER_SHOW = "Показать",
 		LEDGER_BUTTON_DESC = "Пишет в чат, что продано, что вернулось и сколько залогов потеряно.",
+		SELL_QUEST_NOTE = "%s: нужно %d (у вас %d).",
 }

@@ -417,4 +417,5 @@ ns.LOCALES.itIT = {
 		LEDGER_BUTTON = "Bilancio vendite",
 		LEDGER_SHOW = "Mostra",
 		LEDGER_BUTTON_DESC = "Scrive in chat cosa è stato venduto, cosa è tornato e i depositi persi.",
+		SELL_QUEST_NOTE = "%s ne richiede %d (ne hai %d).",
 }
