@@ -599,6 +599,8 @@ function ns.Init()
 			-- The shopping list: its window, and what is done for it at merchants and bankers (this character).
 			o.Header(L.SHOPPING)
 			o.Under(o.Button(L.SHOPPING, L.OPEN_LIST, L.OPEN_LIST_DESC, function() ns.ToggleList() end), enabled, on)
+			-- The sales book's totals, written in the chat (also /wauction bilan).
+			o.Under(o.Button(L.LEDGER_BUTTON, L.LEDGER_SHOW, L.LEDGER_BUTTON_DESC, function() ns.LedgerReport() end), enabled, on)
 			-- At merchants: what the shopping list lacks, bought on arrival (off), for this character (its cap: in
 			-- the shopping list's window).
 			o.Under(o.Toggle("AUCTION_AUTOBUY", L.AUTOBUY .. " " .. L.THIS_CHARACTER, L.AUTOBUY_DESC, false, function() return ns.AutoBuy() end,

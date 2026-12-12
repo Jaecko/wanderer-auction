@@ -86,10 +86,15 @@ local function Today(seen)
 	return last
 end
 
+-- Where a price is kept: the item's id, or its own key when it has a suffix (ns.ItemKey).
+local function PriceKey(id)
+	return tonumber(id) or (type(id) == "string" and id:match("^%d+:%-?%d+$") and id) or nil
+end
+
 -- The lowest price seen for an item, each (copper), now. followed: an item of yours looked up to sell, its
 -- day's cheapest kept with its days (the history); a price only passing by (a search) keeps none.
 function ns.Remember(id, price, followed)
-	id, price = tonumber(id), tonumber(price)
+	id, price = PriceKey(id), tonumber(price)
 	if not (id and price and price > 0) then return end
 	local seen = DB().prices[id] or {}
 	seen.price, seen.time = price, time()
@@ -142,7 +147,7 @@ end
 -- the mean of that day's looks). Kept with the item's price.
 local HALF_LIFE = 2
 function ns.RememberMarket(id, value)
-	id, value = tonumber(id), tonumber(value)
+	id, value = PriceKey(id), tonumber(value)
 	if not (id and value and value > 0) then return end
 	local seen = DB().prices[id]
 	if not seen then
@@ -156,7 +161,7 @@ end
 
 -- The weighted value (beforeToday: without today's, to judge today against the days before).
 function ns.Market(id, beforeToday)
-	local seen = DB().prices[tonumber(id) or -1]
+	local seen = DB().prices[PriceKey(id) or -1]
 	local days = seen and seen.days
 	if not (days and days[1]) then return nil end
 	local today = math.floor(time() / DAY)
@@ -184,9 +189,30 @@ end
 
 -- The price remembered and its age in seconds, or nil.
 function ns.Price(id)
-	local seen = DB().prices[tonumber(id) or -1]
+	local seen = DB().prices[PriceKey(id) or -1]
 	if not seen then return nil end
 	return seen.price, math.max(0, time() - (seen.time or time()))
+end
+
+-- The price the sale page last advised for an item (nil: none any more).
+function ns.RememberAdvised(id, price)
+	local seen = DB().prices[PriceKey(id) or -1]
+	if seen then seen.advised, seen.advisedAt = price, price and time() or nil end
+end
+
+-- What an item is worth, to judge it away from the sale page: the price advised there, else the market's value
+-- (never the cheapest offer alone, which may be a lure); with its age in seconds. Nil: unknown.
+function ns.Worth(id)
+	local seen = DB().prices[PriceKey(id) or -1]
+	if not seen then return nil end
+	if seen.advised then return seen.advised, math.max(0, time() - (seen.advisedAt or 0)) end
+	local value = ns.Market(id)
+	if not value then return nil end
+	local last = 0
+	for _, day in ipairs(seen.days) do
+		if day[2] then last = day[1] end
+	end
+	return value, math.max(0, math.floor(time() / DAY) - last) * DAY
 end
 
 -- "2 d ago"

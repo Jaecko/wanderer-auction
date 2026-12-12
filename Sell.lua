@@ -366,6 +366,14 @@ local function Got(entry, silent)
 		ns.Remember(entry.id, others[1][1], true)
 		local value = ns.MarketValue(others)
 		if value then ns.RememberMarket(entry.id, value) end
+		-- (an item with a suffix: its own price too, for the sales book; and the price advised for it)
+		local key = ns.ItemKey and ns.ItemKey(entry.link) or entry.id
+		if key ~= entry.id then
+			ns.Remember(key, others[1][1], true)
+			if value then ns.RememberMarket(key, value) end
+		end
+		local advised, how = ns.Advise(entry, entry.levels)
+		ns.RememberAdvised(key, how ~= "low" and advised or nil)
 		if total >= 3 and UnderMerchant(entry, others[#others][1]) then MakeJunk(entry) end
 	end
 	if entry == selected then
@@ -510,7 +518,7 @@ function UpdateSale()
 	detail.netLabel:SetText(L.SELL_NET:format(ns.CutPercent()))
 	detail.deposit:SetText(deposit and U.Coins(deposit) or "")
 	-- (each copy: back before or not, and whether the merchant does better)
-	local advice, mood = ns.VerdictText(selected.link, Vendor(selected), price, most, deposit and deposit / math.max(1, quantity))
+	local advice, mood = ns.VerdictText(selected.link, Vendor(selected), price, most, deposit and deposit / math.max(1, quantity), quantity)
 	detail.verdict:SetText(advice or "")
 	if advice then detail.verdict:SetTextColor(Skin.RGB(mood)) end
 	-- (an item's starting bid, said: nothing hidden; a commodity has none)

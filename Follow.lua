@@ -480,8 +480,11 @@ local function Build(page)
 	-- Beside it: the auctions cheaper elsewhere taken back, one by one, in a queue card.
 	detail.takeBackButton = Skin.SmallButton(page, L.TAKE_BACK_COUNT:format(0), function() TakeBack(not takeBack.on) end, L.TAKE_BACK_DESC)
 	detail.takeBackButton:SetPoint("RIGHT", detail.look, "LEFT", -6, 0)
+	-- The sales book: what sold, what came back, the deposits lost.
+	detail.ledger = Skin.SmallButton(page, L.LEDGER_BUTTON, function() ns.LedgerReport() end, L.LEDGER_BUTTON_DESC)
+	detail.ledger:SetPoint("RIGHT", detail.takeBackButton, "LEFT", -6, 0)
 	detail.summary = Skin.Text(page, "GameTooltipTextSmall", "soft")
-	detail.summary:SetPoint("RIGHT", detail.takeBackButton, "LEFT", -16, 0)
+	detail.summary:SetPoint("RIGHT", detail.ledger, "LEFT", -16, 0)
 	list = Skin.Table(page, {
 		nameTitle = L.COL_ITEM,
 		width = 1040, rows = 26, action = 150, onClick = function() end, onDraw = Draw,

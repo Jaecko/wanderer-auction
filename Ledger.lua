@@ -13,6 +13,9 @@ local Clean, Safe = U and U.Clean, U and U.Safe
 local DAY = 86400
 local SAME = 120 -- seconds: the same mail read again (its end told in days, a little off each time)
 local FORGET = 14 * DAY -- copies back longer ago than this are no longer followed
+local STALE = 3 * DAY -- a price older than this gives no advice
+local KEPT_MAIL = 30 * DAY -- how long the auction house's letters stay
+local HOURS = { 2, 8, 24 } -- the sale's three durations
 local ROWS = 10 -- lines of /wauction bilan
 
 local function Book()
@@ -22,8 +25,12 @@ local function Book()
 	book.items = type(book.items) == "table" and book.items or {}
 	book.names = type(book.names) == "table" and book.names or {}
 	book.seen = type(book.seen) == "table" and book.seen or {}
+	book.boxes = type(book.boxes) == "table" and book.boxes or {}
+	book.mail = type(book.mail) == "table" and book.mail or {}
 	return book
 end
+
+local function Me() return W and W.CharacterKey and W.CharacterKey() or "" end
 
 -- An item's own key: its id, and its suffix when it has one ("of Stamina" and "of Spirit" are two items).
 local function Key(link)
@@ -71,34 +78,6 @@ local function Item(key, make)
 	return item
 end
 
--- This character's copies of the item, in batches of copies with the same story: out (listed now: n, dep paid
--- each, lost each, times back), pool (back in your hands: n, lost each, times). Identical copies are
--- interchangeable. (Those followed before each character had its own: the first character to read them.)
-local function Hands(item)
-	local me = W and W.CharacterKey and W.CharacterKey() or ""
-	item.chars = type(item.chars) == "table" and item.chars or {}
-	local mine = item.chars[me]
-	if type(mine) ~= "table" then
-		mine = { out = type(item.out) == "table" and item.out or {}, pool = type(item.pool) == "table" and item.pool or {} }
-		item.chars[me], item.out, item.pool = mine, nil, nil
-	end
-	for i = #mine.pool, 1, -1 do
-		if time() - (mine.pool[i].at or 0) > FORGET then table.remove(mine.pool, i) end
-	end
-	return mine
-end
-
-function ns.History(link)
-	local key = Key(link)
-	return key and Item(key) or nil
-end
-
--- This character's copies of an item ({ out, pool }), nil when the book has none.
-function ns.Held(link)
-	local item = ns.History(link)
-	return item and Hands(item) or nil
-end
-
 -- Up to count copies taken from batches, in their order: the batches taken, and how many were missing.
 local function Take(list, count)
 	local taken = {}
@@ -112,13 +91,100 @@ local function Take(list, count)
 	return taken, count
 end
 
+-- This character's copies of the item, in batches of copies with the same story: out (listed now: n, dep paid
+-- each, lost each, times back, ends), pool (back in your hands: n, lost each, times). Identical copies are
+-- interchangeable. Those followed before each character had its own stay nobody's (second return: true) until a
+-- character puts the item up or gets a letter about it (claim): reading never takes them.
+local function Hands(item, claim)
+	local me = Me()
+	item.chars = type(item.chars) == "table" and item.chars or {}
+	local mine, shared = item.chars[me], false
+	if type(mine) ~= "table" then
+		mine = { out = type(item.out) == "table" and item.out or {}, pool = type(item.pool) == "table" and item.pool or {} }
+		if claim then item.chars[me], item.out, item.pool = mine, nil, nil else shared = true end
+	end
+	for i = #mine.pool, 1, -1 do
+		if time() - (mine.pool[i].at or 0) > FORGET then table.remove(mine.pool, i) end
+	end
+	return mine, shared
+end
+
+function ns.History(link)
+	local key = Key(link)
+	return key and Item(key) or nil
+end
+
+-- What this character really has: in its bags, and waiting in its mailbox (as last read). Nil: bags unknown.
+local function Owned()
+	local bags = C_Container
+	if not (bags and (Safe(bags.GetContainerNumSlots, 0) or 0) > 0) then return nil end
+	local counts = {}
+	for bag = 0, rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS") or 5 do
+		for slot = 1, Safe(bags.GetContainerNumSlots, bag) or 0 do
+			local info = Safe(bags.GetContainerItemInfo, bag, slot)
+			if type(info) == "table" then
+				local key = Key(Clean(info.hyperlink)) or tonumber(Clean(info.itemID))
+				if key then counts[key] = (counts[key] or 0) + (tonumber(Clean(info.stackCount)) or 1) end
+			end
+		end
+	end
+	for key, n in pairs(Book().mail[Me()] or {}) do counts[key] = (counts[key] or 0) + n end
+	return counts
+end
+
+-- Copies back that are no longer there (used, banked, sent away): let go, the oldest first.
+local function Trim(pool, have)
+	local extra = -have
+	for _, batch in ipairs(pool) do extra = extra + batch.n end
+	if extra <= 0 then return end
+	table.sort(pool, function(a, b) return (a.at or 0) < (b.at or 0) end)
+	Take(pool, extra)
+end
+
+local pending -- the sale just asked of the game, written once it says the auction is made
+-- (a sale under way: the copies left the bags, not yet written as listed)
+local function Posting() return pending ~= nil and GetTime() - pending.at < 20 end
+
+-- This character's copies of an item ({ out, pool }), nil when the book has none.
+function ns.Held(link)
+	local item = ns.History(link)
+	if not item then return nil end
+	local hands, shared = Hands(item)
+	if not shared and hands.pool[1] and not Posting() then
+		local owned = Owned()
+		if owned then Trim(hands.pool, owned[Key(link)] or 0) end
+	end
+	return hands
+end
+
+-- The bags changed: every item of this character bounded again.
+function ns.TrimHeld()
+	if Posting() then return end
+	local owned
+	for key, item in pairs(Book().items) do
+		local mine = type(item.chars) == "table" and item.chars[Me()]
+		if type(mine) == "table" and mine.pool and mine.pool[1] then
+			owned = owned or Owned()
+			if not owned then return end
+			Trim(mine.pool, owned[key] or 0)
+		end
+	end
+end
+
+-- The item as last seen, its suffix kept (the report's line).
+local function KeepLink(item, link)
+	if type(link) == "string" and link:find("item:", 1, true) then item.link = link end
+end
+
 -- have: how many copies you carried as you posted.
-function ns.Posted(link, name, quantity, deposit, have)
+function ns.Posted(link, name, quantity, deposit, have, duration)
 	local key = Key(link)
 	quantity = tonumber(quantity) or 1
 	if not key or quantity <= 0 then return end
 	local item = Item(key, true)
-	local hands = Hands(item)
+	KeepLink(item, link)
+	local hands = Hands(item, true)
+	local ends = HOURS[duration] and time() + HOURS[duration] * 3600 or nil
 	local each = (tonumber(deposit) or 0) / quantity
 	-- (the copy that cost least goes up again first: the others are the merchant's)
 	table.sort(hands.pool, function(a, b) return a.lost < b.lost end)
@@ -132,7 +198,7 @@ function ns.Posted(link, name, quantity, deposit, have)
 	for _, batch in ipairs(taken) do
 		-- (back before the book was kept, its deposit unknown: taken as today's)
 		local lost = batch.lost == 0 and batch.times * each or batch.lost
-		hands.out[#hands.out + 1] = { n = batch.n, dep = each, lost = lost, times = batch.times, at = time() }
+		hands.out[#hands.out + 1] = { n = batch.n, dep = each, lost = lost, times = batch.times, at = time(), ends = ends }
 	end
 	if type(name) == "string" and name ~= "" then Book().names[name] = key end
 end
@@ -142,15 +208,49 @@ function ns.Sold(link, quantity, earned)
 	local item = Item(key, true)
 	item.sold = item.sold + quantity
 	item.earned = item.earned + earned
-	Take(Hands(item).out, quantity)
+	Take(Hands(item, true).out, quantity)
+end
+
+-- An auction of yours canceled (left: seconds it still had): its lot marked, for the letter to come.
+function ns.Canceled(link, quantity, left)
+	local item = ns.History(link)
+	if not item then return end
+	local hands, shared = Hands(item)
+	if shared then return end
+	local ends = time() + (tonumber(left) or 0)
+	local best, gap
+	for _, batch in ipairs(hands.out) do
+		local away = math.abs((batch.ends or 0) - ends)
+		if not batch.canceled and (not gap or away < gap) then best, gap = batch, away end
+	end
+	if not best then return end
+	quantity = tonumber(quantity) or 1
+	if best.n > quantity then
+		hands.out[#hands.out + 1] = { n = best.n - quantity, dep = best.dep, lost = best.lost, times = best.times, at = best.at, ends = best.ends }
+		best.n = quantity
+	end
+	best.canceled = true
 end
 
 -- Came back unsold: each copy carries its own deposit, lost. The copper lost this time.
-function ns.CameBack(link, quantity)
+-- arrived: when the letter came; canceled: a canceled auction's letter. The lot it is about goes first: a canceled
+-- one for a cancel, else the one that ended closest to the letter.
+function ns.CameBack(link, quantity, arrived, canceled)
 	local key = Key(link)
 	if not key then return 0 end
 	local item = Item(key, true)
-	local hands = Hands(item)
+	KeepLink(item, link)
+	local hands = Hands(item, true)
+	arrived = arrived or time()
+	local function Rank(batch)
+		if canceled then return (batch.canceled and 0 or 1e11) + (batch.ends or batch.at or 0) end
+		return (batch.canceled and 1e11 or 0) + math.abs((batch.ends or 0) - arrived)
+	end
+	table.sort(hands.out, function(a, b)
+		local x, y = Rank(a), Rank(b)
+		if x == y then return (a.at or 0) < (b.at or 0) end
+		return x < y
+	end)
 	local taken, unknown = Take(hands.out, quantity)
 	if unknown > 0 then taken[#taken + 1] = { n = unknown, dep = 0, lost = 0, times = 0 } end
 	local now = 0
@@ -169,8 +269,10 @@ end
 
 -- Sold at a merchant: the copies that had cost most are the ones gone.
 function ns.GaveUp(link, quantity)
-	local hands = ns.Held(link)
-	if not hands then return end
+	local item = ns.History(link)
+	if not item then return end
+	local hands, shared = Hands(item)
+	if shared then return end
 	table.sort(hands.pool, function(a, b) return a.lost > b.lost end)
 	Take(hands.pool, quantity or 1)
 end
@@ -207,48 +309,66 @@ end
 
 local SHOWN = 3
 
--- The advice in one sentence, and its tone. again: copies of it came back (put up again, not up).
-local function Advice(vendor, price, deposit, again)
+-- The advice in one sentence, and its tone, the amounts for n copies. again: copies of it came back (put up
+-- again, not up). times: how often the most tried one already did (as often as the gain stands: warned).
+local function Advice(vendor, price, deposit, again, times, n)
 	local margin, left = ns.Verdict(vendor, price, deposit)
-	if margin <= 0 then return L.LEDGER_MERCHANT:format(U.Coins(vendor)), "bad" end
-	if left == 0 then return L.LEDGER_RISK:format(U.Coins(math.floor(deposit + 0.5)), U.Coins(margin)), "bad" end
-	local said = (again and L.LEDGER_AGAIN or L.LEDGER_AH):format(U.Coins(margin))
+	if margin <= 0 then return L.LEDGER_MERCHANT:format(U.Coins(vendor * n)), "bad" end
+	local gain = math.floor(ns.Net(price * n) - vendor * n)
+	if left == 0 then return L.LEDGER_RISK:format(U.Coins(math.floor(deposit * n + 0.5)), U.Coins(gain)), "bad" end
+	if left and times > 0 and times >= left then
+		return L.LEDGER_WARN:format(times) .. " " .. L.LEDGER_AH:format(U.Coins(gain)), "warn"
+	end
+	local said = (again and L.LEDGER_AGAIN or L.LEDGER_AH):format(U.Coins(gain))
 	if left then said = said .. " " .. L.LEDGER_LEFT:format(left) end
 	return said, "good"
 end
 
--- A story, for information: what the deposits already cost.
-local function Story(copy, deposit)
-	if copy.times == 0 then return L.LEDGER_FRESH:format(copy.n) end
-	local lost = copy.lost > 0 and copy.lost or copy.times * deposit
-	return L.LEDGER_COPY:format(copy.n, copy.times, U.Coins(math.floor(lost + 0.5)))
+local function Times(copies)
+	local most = 0
+	for _, copy in ipairs(copies) do most = math.max(most, copy.times) end
+	return most
 end
 
--- The advice for the copies you hold, in words, and its tone. deposit: for one.
-function ns.VerdictText(link, vendor, price, have, deposit)
+-- A story, for information: what the deposits of these copies already cost, all of them.
+local function Story(copy)
+	if copy.times == 0 then return L.LEDGER_FRESH:format(copy.n) end
+	if copy.lost <= 0 then return L.LEDGER_UNKNOWN:format(copy.n, copy.times) end
+	return L.LEDGER_COPY:format(copy.n, copy.times, U.Coins(math.floor(copy.lost * copy.n + 0.5)))
+end
+
+-- The advice for the copies you hold, in words, and its tone. deposit: for one; quantity: how many go up.
+function ns.VerdictText(link, vendor, price, have, deposit, quantity)
 	vendor, price, deposit = tonumber(vendor) or 0, tonumber(price) or 0, tonumber(deposit) or 0
 	if price <= 0 then return nil end
 	if vendor <= 0 then return L.LEDGER_NO_VENDOR, "gold" end
 	local copies = ns.Copies(link, have)
 	local back = copies[1] and copies[1].times > 0
-	local said, mood = Advice(vendor, price, deposit, back)
+	local said, mood = Advice(vendor, price, deposit, back, Times(copies), tonumber(quantity) or 1)
 	-- Copies back: their stories under it (never back: the sentence alone).
 	if not back then return said, mood end
 	local lines = { said }
-	for index = 1, math.min(#copies, SHOWN) do lines[#lines + 1] = Story(copies[index], deposit) end
+	for index = 1, math.min(#copies, SHOWN) do lines[#lines + 1] = Story(copies[index]) end
 	return table.concat(lines, "\n"), mood
 end
 
--- Over an item that came back, wherever it is (bags, mail, merchant): the advice, then one line per story.
+-- Over an item that came back, wherever it is (bags, mail, merchant): the advice (one copy's, on a price still
+-- recent, its age said), then one line per story.
 function ns.TooltipCopies(link)
 	local copies = ns.Copies(link)
 	if not copies[1] then return nil end
-	local id = type(link) == "number" and link or U.ItemID(link)
-	local price, vendor = ns.Price(id), ns.Vendor(link)
+	-- (Prices.lua's; without it, no advice)
+	local price, age
+	if ns.Worth then price, age = ns.Worth(Key(link)) end
+	local vendor = ns.Vendor(link)
 	local deposit = ns.History(link).lastDeposit or 0
 	local lines = {}
-	if price and vendor > 0 then lines[1] = Advice(vendor, price, deposit, true) end
-	for index = 1, math.min(#copies, SHOWN) do lines[#lines + 1] = Story(copies[index], deposit) end
+	if price and age <= STALE and vendor > 0 then
+		local said = Advice(vendor, price, deposit, true, Times(copies), 1)
+		if copies[2] or copies[1].n > 1 then said = said .. " " .. L.LEDGER_EACH end
+		lines[1] = said .. " " .. L.LEDGER_PRICE_AGE:format(ns.Age(age))
+	end
+	for index = 1, math.min(#copies, SHOWN) do lines[#lines + 1] = Story(copies[index]) end
 	return lines
 end
 
@@ -257,13 +377,18 @@ function ns.LedgerReport()
 	local rows, earned, lost = {}, 0, 0
 	for key, item in pairs(Book().items) do
 		earned, lost = earned + (item.earned or 0), lost + (item.lost or 0)
-		if (item.times or 0) > 0 then rows[#rows + 1] = { id = tonumber(tostring(key):match("^%d+")), item = item } end
+		if (item.times or 0) > 0 then rows[#rows + 1] = { key = key, id = tonumber(tostring(key):match("^%d+")), item = item } end
 	end
 	table.sort(rows, function(a, b) return a.item.lost > b.item.lost end)
 	W.Print(L.LEDGER_TOTAL:format(U.Coins(earned), U.Coins(lost)))
 	for index = 1, math.min(#rows, ROWS) do
 		local row = rows[index]
-		W.Print(L.LEDGER_ROW:format((ns.ItemLabel(row.id)), row.item.times, U.Coins(row.item.lost), row.item.sold))
+		-- (its suffix kept: the link seen, else the name it was put up under)
+		local label = row.item.link
+		for name, key in pairs(Book().names) do
+			if not label and key == row.key then label = name end
+		end
+		W.Print(L.LEDGER_ROW:format(label or (ns.ItemLabel(row.id)), row.item.times, U.Coins(row.item.lost), row.item.sold))
 	end
 	if #rows > ROWS then W.Print(L.LEDGER_MORE:format(#rows - ROWS)) end
 end
@@ -274,7 +399,14 @@ local function Pattern(name)
 	return U.FormatPattern and U.FormatPattern(_G[name])
 end
 
--- A letter of the auction house about a sale of yours: kind ("sold", "back"), item id, how many, copper.
+local function Attached(index, slot)
+	local _, id, _, quantity = Safe(rawget(_G, "GetInboxItem"), index, slot)
+	id = Key(Clean(Safe(rawget(_G, "GetInboxItemLink"), index, slot))) or tonumber(Clean(id))
+	return id, quantity
+end
+
+-- A letter of the auction house about a sale of yours: kind "sold" (item, how many, received, the letter's sum)
+-- or "back" (item, how many, canceled).
 local function ReadMail(index)
 	local invoice, name, _, bid, _, deposit, cut, _, _, _, count = Safe(rawget(_G, "GetInboxInvoiceInfo"), index)
 	invoice = Clean(invoice)
@@ -282,8 +414,9 @@ local function ReadMail(index)
 		name = Clean(name)
 		local id = name and Book().names[name]
 		if not id then return nil end
-		local earned = (tonumber(Clean(bid)) or 0) + (tonumber(Clean(deposit)) or 0) - (tonumber(Clean(cut)) or 0)
-		return "sold", id, math.max(1, tonumber(Clean(count)) or 1), earned
+		-- (received: the bid less the cut; the deposit given back is no gain. The letter's sum, its identity.)
+		local earned = (tonumber(Clean(bid)) or 0) - (tonumber(Clean(cut)) or 0)
+		return "sold", id, math.max(1, tonumber(Clean(count)) or 1), earned, earned + (tonumber(Clean(deposit)) or 0)
 	end
 	if invoice then return nil end
 	local _, _, _, subject = Safe(GetInboxHeaderInfo, index)
@@ -295,19 +428,19 @@ local function ReadMail(index)
 			-- (every attachment of it counted, the first one found giving the item)
 			local key, total = nil, 0
 			for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
-				local _, id, _, quantity = Safe(rawget(_G, "GetInboxItem"), index, slot)
-				id = Key(Clean(Safe(rawget(_G, "GetInboxItemLink"), index, slot))) or tonumber(Clean(id))
+				local id, quantity = Attached(index, slot)
 				key = key or id
 				if id and id == key then total = total + math.max(1, tonumber(Clean(quantity)) or 1) end
 			end
 			if not key then return nil end
-			return "back", key, total, 0
+			return "back", key, total, global == "AUCTION_REMOVED_MAIL_SUBJECT"
 		end
 	end
 end
 
 -- The inbox read: each letter counted once, however often it is shown. Twins (the same item, count and end)
--- counted as many times as there are of them.
+-- counted as many times as there are of them. Letters gone after a full reading are forgotten, so that the next
+-- one like them counts. Each character's mailbox its own.
 function ns.ReadSalesMail()
 	if not ns.On() then return end
 	local book, now = Book(), time()
@@ -322,42 +455,81 @@ function ns.ReadSalesMail()
 		for _, at in ipairs(book.seen[old]) do list[#list + 1] = at end
 		book.seen[new], book.seen[old] = list, nil
 	end
-	for key, list in pairs(book.seen) do
+	-- (book.seen: the first character's to read it; each other one in its own box, started from it)
+	local me = Me()
+	book.owner = book.owner or me
+	local seen = book.owner == me and book.seen or book.boxes[me]
+	if type(seen) ~= "table" then
+		seen = {}
+		for key, list in pairs(book.seen) do seen[key] = { unpack(list) } end
+		book.boxes[me] = seen
+	end
+	for key, list in pairs(seen) do
 		for i = #list, 1, -1 do
 			if now - list[i] > DAY then table.remove(list, i) end
 		end
-		if not list[1] then book.seen[key] = nil end
+		if not list[1] then seen[key] = nil end
 	end
-	local matched = {}
-	local backs = {}
-	for index = 1, tonumber(Clean(Safe(rawget(_G, "GetInboxNumItems")))) or 0 do
-		local kind, id, quantity, earned = ReadMail(index)
+	local shown, total = Safe(rawget(_G, "GetInboxNumItems"))
+	shown, total = tonumber(Clean(shown)) or 0, tonumber(Clean(total))
+	-- (first what waits attached: copies still yours)
+	local waiting = {}
+	for index = 1, shown do
+		for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+			local id, quantity = Attached(index, slot)
+			if id then waiting[id] = (waiting[id] or 0) + math.max(1, tonumber(Clean(quantity)) or 1) end
+		end
+	end
+	book.mail[me] = waiting
+	local matched, backs, unread = {}, {}, {}
+	local complete = not total or shown >= total
+	for index = 1, shown do
+		local kind, id, quantity, earned, money = ReadMail(index)
 		local _, _, _, _, _, _, daysLeft = Safe(GetInboxHeaderInfo, index)
 		daysLeft = tonumber(Clean(daysLeft))
-		if kind and daysLeft then
+		if not daysLeft then
+			complete = false
+		else
 			local ends = math.floor(now + daysLeft * DAY)
-			local key = kind == "back" and "unsold:" .. id or table.concat({ kind, id, quantity, earned }, ":")
-			local list = book.seen[key] or {}
-			book.seen[key] = list
-			local found
-			for i, at in ipairs(list) do
-				if not matched[key .. "#" .. i] and math.abs(at - ends) <= SAME then
-					found = i
-					break
+			if not kind then
+				unread[#unread + 1] = ends
+			else
+				-- (earned: for "back", whether it was canceled)
+				local key = kind == "back" and "unsold:" .. id or table.concat({ kind, id, quantity, money }, ":")
+				local list = seen[key] or {}
+				seen[key] = list
+				local found
+				for i, at in ipairs(list) do
+					-- (a time left that says the full 30 days whatever its age tells no letter from another)
+					if not matched[key .. "#" .. i] and (daysLeft == KEPT_MAIL / DAY or math.abs(at - ends) <= SAME) then
+						found = i
+						break
+					end
 				end
-			end
-			if not found then
-				list[#list + 1] = ends
-				found = #list
-				if kind == "sold" then
-					ns.Sold(id, quantity, earned)
-				else
-					ns.CameBack(id, quantity)
-					local link = Clean(Safe(rawget(_G, "GetInboxItemLink"), index, 1))
-					if link then backs[link] = true end
+				if not found then
+					list[#list + 1] = ends
+					found = #list
+					if kind == "sold" then
+						ns.Sold(id, quantity, earned)
+					else
+						local link = Clean(Safe(rawget(_G, "GetInboxItemLink"), index, 1))
+						ns.CameBack(Key(link) == id and link or id, quantity, math.min(now, ends - KEPT_MAIL), earned)
+						if link then backs[link] = true end
+					end
 				end
+				matched[key .. "#" .. found] = true
 			end
-			matched[key .. "#" .. found] = true
+		end
+	end
+	if complete then
+		for key, list in pairs(seen) do
+			for i = #list, 1, -1 do
+				local there = matched[key .. "#" .. i]
+				-- (a letter not understood this time, ending then: kept)
+				for _, ends in ipairs(unread) do there = there or math.abs(list[i] - ends) <= SAME end
+				if not there then table.remove(list, i) end
+			end
+			if not list[1] then seen[key] = nil end
 		end
 	end
 	-- Came back: what to do with it, said once as it arrives.
@@ -369,8 +541,6 @@ end
 
 -- Listening ---------------------------------------------------------------------------------------------------------
 
-local pending -- the sale just asked of the game, written once it says the auction is made
-
 local function Asked(location, duration, quantity, commodity)
 	if not (location and ns.On()) then return end
 	local id = tonumber(Clean(Safe(C_Item and C_Item.GetItemID, location)))
@@ -380,7 +550,7 @@ local function Asked(location, duration, quantity, commodity)
 	local deposit
 	if commodity then deposit = Safe(AH.CalculateCommodityDeposit, id, duration, quantity)
 	else deposit = Safe(AH.CalculateItemDeposit, location, duration, quantity) end
-	pending = { id = Key(link) or id, name = Clean(Safe(C_Item and C_Item.GetItemName, location)), quantity = quantity,
+	pending = { link = link or id, duration = duration, name = Clean(Safe(C_Item and C_Item.GetItemName, location)), quantity = quantity,
 		deposit = tonumber(Clean(deposit)) or 0, have = tonumber(Clean(Safe(C_Item and C_Item.GetItemCount, id))), at = GetTime() }
 end
 
@@ -392,6 +562,20 @@ ns.AtStart(function()
 				hooksecurefunc(C_AuctionHouse, name, function(location, duration, quantity) Asked(location, duration, quantity, commodity) end)
 			end
 		end
+	end
+	if hooksecurefunc and type(C_AuctionHouse) == "table" and C_AuctionHouse.CancelAuction then
+		hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID)
+			if not ns.On() then return end
+			local AH = C_AuctionHouse
+			for index = 1, tonumber(Clean(Safe(AH.GetNumOwnedAuctions))) or 0 do
+				local info = Safe(AH.GetOwnedAuctionInfo, index)
+				if type(info) == "table" and Clean(info.auctionID) == Clean(auctionID) then
+					local link = Clean(info.itemLink) or (type(info.itemKey) == "table" and tonumber(Clean(info.itemKey.itemID)))
+					if link then ns.Canceled(link, tonumber(Clean(info.quantity)), tonumber(Clean(info.timeLeftSeconds))) end
+					return
+				end
+			end
+		end)
 	end
 	if hooksecurefunc and C_Container and C_Container.UseContainerItem then
 		hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
@@ -406,9 +590,11 @@ ns.AtStart(function()
 	local events = CreateFrame("Frame")
 	pcall(events.RegisterEvent, events, "AUCTION_HOUSE_AUCTION_CREATED")
 	pcall(events.RegisterEvent, events, "MAIL_INBOX_UPDATE")
+	pcall(events.RegisterEvent, events, "BAG_UPDATE_DELAYED")
 	events:SetScript("OnEvent", function(_, event)
 		if event == "MAIL_INBOX_UPDATE" then return ns.ReadSalesMail() end
-		if pending and GetTime() - pending.at < 20 then ns.Posted(pending.id, pending.name, pending.quantity, pending.deposit, pending.have) end
+		if event == "BAG_UPDATE_DELAYED" then return ns.On() and ns.TrimHeld() end
+		if Posting() then ns.Posted(pending.link, pending.name, pending.quantity, pending.deposit, pending.have, pending.duration) end
 		pending = nil
 	end)
 end)

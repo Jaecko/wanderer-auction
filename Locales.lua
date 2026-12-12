@@ -168,7 +168,7 @@ local LOCALES = {
 		QUEUE_DONE = "%d of %d",
 		HELP_SELL = "Click an item on the left (or drop one from your bags on the window): its advised price comes at once. On the right, what is for sale now, one line per price: a click puts yours at that price (grey lines: a merchant gives more). The pointer over the window: Space posts, Shift+Space passes to the next item, Up and Down choose another.",
 		HELP_BUY = "Choose a category on the left, type words (or none), then Enter: the search stays within it. The rarities lit and Usable only narrow it. A price in green is well under its usual price (14 days), in red well over. A right click on a result opens its card: favorite, shopping list. Nothing is bought or bid without your word.",
-		HELP_FOLLOW = "Your auctions and your bids. A canceled auction comes back by mail (the game's rule): take it from your mailbox to sell it again. Its deposit is lost, said before. Nothing is canceled or bid without your word.",
+		HELP_FOLLOW = "Your auctions and your bids. A canceled auction comes back by mail (the game's rule): take it from your mailbox to sell it again. Its deposit is lost, said before. Nothing is canceled or bid without your word. Sales report: what sold, what came back, the deposits lost.",
 		HELP_SHOPPING = "Searched all at once on arrival. Click an item: its card (how many, always on you, your highest price, off the list). To add one: Alt+click it in your bags, or Shift+click it while the list is open.",
 		CATEGORIES = "Categories",
 		QUALITY_DESC = "Shown in the results when lit; a click turns it on or off (none lit: all of them).",
@@ -413,6 +413,13 @@ local LOCALES = {
 		LEDGER_RISK = "Not worth listing again: one more unsold would cost %s of deposit, as much as or more than the %s still to win. Sell it to a merchant.",
 		LEDGER_AGAIN = "Worth listing again: %s more than at a merchant.",
 		LEDGER_MORE = "And %d more items, not shown.",
+		LEDGER_WARN = "Unsold returns already: %d. Lower the price or sell it to a merchant.",
+		LEDGER_PRICE_AGE = "Price seen %s.",
+		LEDGER_EACH = "Amounts for one.",
+		LEDGER_UNKNOWN = "%d × back %d times, deposit unknown",
+		LEDGER_BUTTON = "Sales report",
+		LEDGER_SHOW = "Show",
+		LEDGER_BUTTON_DESC = "Writes in the chat what sold, what came back and the deposits lost.",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).
