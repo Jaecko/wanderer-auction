@@ -592,6 +592,8 @@ ns.public = {
 		local price, age = ns.Price(ItemID(link))
 		return price, age and math.floor(age / DAY) or nil
 	end,
+	-- What the item really fetched, net, by unit (the sales book: earned over sold); nil when none was sold or Auction is off.
+	Sold = function(link) return ns.On and ns.On() and ns.SoldAverage and ns.SoldAverage(link) or nil end,
 	-- A name searched at the auction house (open), in the window's buying page.
 	Search = function(text) if ns.SearchFor then return ns.SearchFor(text) end end,
 	-- The auction house open, in Wanderer's window.

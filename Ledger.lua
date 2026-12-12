@@ -211,6 +211,14 @@ function ns.Sold(link, quantity, earned)
 	Take(Hands(item, true).out, quantity)
 end
 
+-- What the item really fetched, net, by unit (earned over sold): nil when none was sold. For Wanderer Adventures' book.
+function ns.SoldAverage(link)
+	local item = ns.History(link)
+	local sold, earned = item and tonumber(item.sold), item and tonumber(item.earned)
+	if sold and sold > 0 and earned and earned > 0 then return earned / sold end
+	return nil
+end
+
 -- An auction of yours canceled (left: seconds it still had): its lot marked, for the letter to come.
 function ns.Canceled(link, quantity, left)
 	local item = ns.History(link)
