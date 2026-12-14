@@ -617,18 +617,18 @@ local function Card(parent, place, mirrored)
 	card:SetScript("OnEnter", function(self)
 		local entry = picks[self.place.key]
 		local pick = entry and entry.pick
-		GameTooltip:SetOwner(self, mirrored and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
+		local anchor = mirrored and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
 		if pick then
-			GameTooltip:SetHyperlink(pick.link)
+			if Skin.ShowGameTip then Skin.ShowGameTip(self, pick.link, anchor) end
 			Dress(pick.link)
 		else
-			GameTooltip:SetText(_G[self.place.name] or "", Skin.RGB("gold"))
-			if entry and entry.note then GameTooltip:AddLine(entry.note, Skin.RGB("soft")) end
+			local lines = { _G[self.place.name] or "" }
+			if entry and entry.note then lines[2] = { entry.note, Skin.RGB("soft") } end
+			Skin.ShowTip(self, lines, anchor)
 		end
-		GameTooltip:Show()
 	end)
-	card:SetScript("OnLeave", function()
-		GameTooltip:Hide()
+	card:SetScript("OnLeave", function(self)
+		Skin.HideTip(self)
 		Dress(nil)
 	end)
 	card:SetFrameLevel(parent:GetFrameLevel() + 3)
@@ -744,12 +744,10 @@ local function Build(built)
 	detail.icon:SetScript("OnEnter", function(self)
 		local pick = Shown()
 		if not pick then return end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetHyperlink(pick.link)
-		GameTooltip:Show()
+		if Skin.ShowGameTip then Skin.ShowGameTip(self, pick.link, "ANCHOR_RIGHT") end
 		Dress(pick.link)
 	end)
-	detail.icon:SetScript("OnLeave", function() GameTooltip:Hide() Dress(nil) end)
+	detail.icon:SetScript("OnLeave", function(self) Skin.HideTip(self) Dress(nil) end)
 	detail.name = W.Skin.CreateText(inner, "GameFontNormalLarge")
 	detail.name:SetPoint("LEFT", detail.icon, "RIGHT", 10, 0)
 	detail.name:SetPoint("RIGHT", inner, "RIGHT", 0, 0)
@@ -804,12 +802,10 @@ local function Build(built)
 		end)
 		row:SetScript("OnEnter", function(self)
 			if not self.piece then return end
-			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-			GameTooltip:SetHyperlink(self.piece.link)
-			GameTooltip:Show()
+			if Skin.ShowGameTip then Skin.ShowGameTip(self, self.piece.link, "ANCHOR_LEFT") end
 			Dress(self.piece.link)
 		end)
-		row:SetScript("OnLeave", function() GameTooltip:Hide() Dress(nil) end)
+		row:SetScript("OnLeave", function(self) Skin.HideTip(self) Dress(nil) end)
 		detail.others[index] = row
 	end
 	detail.buy = Skin.Button(inner, L.GEAR_BUY_IN_GAME, function() Buy((Shown())) end, "main", 190)
