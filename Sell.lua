@@ -200,7 +200,8 @@ ns.PostCount = Most
 local function FirstQuantity(entry)
 	if not entry.commodity then return 1 end
 	local most, quest = Most(entry), entry.quest
-	local extra = quest and (quest.have or 0) - (quest.need or 0) or 0
+	-- (quest.have is capped at what the quest asks by the game: the real count is the bags' own)
+	local extra = quest and (entry.count or 0) - (quest.need or 0) or 0
 	return extra > 0 and math.min(extra, most) or most
 end
 
@@ -526,7 +527,7 @@ function UpdateSale()
 	if cheapest and cheapest.offers then words[#words + 1] = L.SELLERS_CHEAPEST:format(cheapest.offers) end
 	-- (a quest asks for it: said, though you set it aside yourself)
 	local quest = selected.quest
-	if quest then words[#words + 1] = L.SELL_QUEST_NOTE:format(quest.quest or "", quest.need or 0, quest.have or 0) end
+	if quest then words[#words + 1] = L.SELL_QUEST_NOTE:format(quest.quest or "", quest.need or 0, selected.count or quest.have or 0) end
 	detail.usual:SetText(table.concat(words, "  ·  "))
 	-- The money.
 	local deposit = Deposit(selected, Duration(), quantity)
