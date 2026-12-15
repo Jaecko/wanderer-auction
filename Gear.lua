@@ -372,22 +372,12 @@ local function Same(a, b)
 end
 ns.GearSame = Same -- (tests)
 
--- WoW Forever lets no addon buy at the auction house, nor touch the game's window before you buy there (the game
--- then refuses your own click): the game's window comes back and the piece is given as a link in the chat. Your
--- Shift+click on it makes the game itself look it up in its window, where you buy it. Bought, it leaves the sheet.
+-- The piece opened on the Buy tab, its auction already chosen (the same variant, "of the Bear", at the same price):
+-- one click on Buy there, the question shows the price. Bought, it leaves the sheet.
 local function Buy(piece)
 	if not piece or not ns.AtAuction() then return end
 	bidding = piece
-	if ns.UseGame then ns.UseGame() end
-	-- (a piece with a variant, "of the Monkey": the game files it under its plain name, the variant chosen in its
-	-- list; the plain piece given to look up, the variant and its price said)
-	local plainName, plainLink = Safe(C_Item and C_Item.GetItemInfo or GetItemInfo, piece.id)
-	plainName, plainLink = Clean(plainName), Clean(plainLink)
-	if plainLink and plainName and plainName ~= piece.name then
-		local variant = piece.name:sub(1, #plainName) == plainName and piece.name:sub(#plainName + 1):gsub("^%s+", "") or piece.name
-		return W.Print(L.GEAR_OPENED_VARIANT:format(plainLink, variant, U.Coins(piece.buyout)))
-	end
-	W.Print(L.GEAR_OPENED:format(piece.link))
+	ns.BuyItem(piece.id, piece.name, { link = piece.link, buyout = piece.buyout })
 end
 ns.GearBuy = Buy -- (tests)
 
@@ -398,12 +388,12 @@ local function Forget(piece)
 	scan.byLink[piece.link] = nil
 end
 
--- (bought in the game's window: the piece opened from here leaves the sheet; another purchase is the game's own)
-ns.Listen("ITEM_PURCHASED", function()
-	if not bidding then return end
+-- The piece opened from here, once bought, leaves the sheet.
+ns.Listen("ITEM_PURCHASED", function(itemID)
+	-- (the game names the item: anything else bought meanwhile leaves the sheet as it is; the Buy tab says it)
+	if not bidding or Clean(itemID) ~= bidding.id then return end
 	local piece = bidding
 	bidding = nil
-	W.Print(L.GEAR_BOUGHT:format(piece.link))
 	Skin.Play("confirm")
 	Forget(piece)
 	if Draw then Draw() end
@@ -808,7 +798,7 @@ local function Build(built)
 		row:SetScript("OnLeave", function(self) Skin.HideTip(self) Dress(nil) end)
 		detail.others[index] = row
 	end
-	detail.buy = Skin.Button(inner, L.GEAR_BUY_IN_GAME, function() Buy((Shown())) end, "main", 190)
+	detail.buy = Skin.Button(inner, L.BUY, function() Buy((Shown())) end, "main", 190)
 	detail.buy:SetHeight(36)
 	detail.buy:SetPoint("BOTTOMRIGHT")
 	local how = Skin.Text(inner, "GameTooltipTextSmall", "muted")
@@ -863,6 +853,7 @@ end)
 function ns.GearState() return scan end
 function ns.GearChoosePlace(key) chosenPlace = key; Draw() end
 function ns.GearShown() return (Shown()) end
+function ns.GearBuyButton() return detail.buy end
 
 -- /wauction gear: where the pieces of the last look went (read, kept, waiting for the game, weighed better,
 -- shown), for a problem seen in game.

@@ -423,6 +423,7 @@ local function HighestBidder(result)
 	return me ~= nil and bidder == me
 end
 ns.BuyHighestBidder = HighestBidder -- (tests)
+function ns.BuyChosen() return chosen, auction, buttons.buy, buttons.bid end -- (tests)
 
 local function DrawAuctions()
 	auctionOffset = math.max(0, math.min(auctionOffset, #auctions - AUCTION_ROWS))
@@ -505,6 +506,18 @@ local function ShowItem()
 	for _, entry in ipairs(auctions) do
 		if auction and entry.id == auction.id then keep = entry end
 	end
+	-- (opened from Gear: the very auction of that piece, said when it is gone)
+	local want = chosen.want
+	if want and auctions[1] then
+		local found
+		for _, entry in ipairs(auctions) do
+			if not found and entry.buyout == want.buyout and (not ns.GearSame or ns.GearSame(entry.link, want.link)) then found = entry end
+		end
+		if found or Clean(Safe(AH.HasFullItemSearchResults, chosen.key)) then
+			chosen.want = nil
+			if found then keep = found else W.Print(L.BUY_UNAVAILABLE) end
+		end
+	end
 	ChooseAuction(keep or auctions[1])
 end
 
@@ -551,6 +564,7 @@ function Choose(entry, mouse)
 		detail.commodity:SetShown(entry.commodity)
 		detail.item:SetShown(not entry.commodity)
 		buttons.bid:SetShown(not entry.commodity and ns.BuyDirect())
+		if buttons.words then buttons.words() end
 		detail.want, detail.noneLeft = 1, nil
 		detail.amounts:Select(1)
 		detail.amount:SetText("")
@@ -568,14 +582,16 @@ end
 local function Buy()
 	if not chosen then return end
 	local name = chosen.link or chosen.name
-	-- (the game refused a purchase from here before: the item given as a link, bought in the game's window)
-	if not ns.BuyDirect() then return ns.BuyInGame(chosen.id, chosen.link, chosen.name) end
+	-- (the game refused this kind of purchase this session: the item given as a link, bought in the game's window)
+	if not ns.BuyDirect(chosen.commodity) then return ns.BuyInGame(chosen.id, chosen.link, chosen.name) end
 	if chosen.commodity then
 		local quantity = Wanted()
 		if quantity < 1 then return end
 		-- The game tells the final price first (COMMODITY_PRICE_UPDATED), then you agree.
 		buying = { id = chosen.id, quantity = quantity, name = name }
-		if ns.Purchase("StartCommoditiesPurchase", chosen.id, quantity) then
+		local took
+		ns.Click(function() took = ns.Purchase("StartCommoditiesPurchase", chosen.id, quantity) end)
+		if took then
 			Guard(buying)
 		else
 			buying = nil
@@ -583,11 +599,11 @@ local function Buy()
 		end
 	elseif auction and auction.buyout then
 		local id, amount, itemID, link, itemName = auction.id, auction.buyout, chosen.id, chosen.link, chosen.name
-		Skin.Ask(L.CONFIRM_BUY:format(name, U.Coins(amount)), function()
-			-- A buyout is a bid of the buyout's amount.
-			ns.Bought = name
-			if not ns.Purchase("PlaceBid", id, amount) then
-				ns.Bought = nil
+		ns.AskClick(L.CONFIRM_BUY:format(name, U.Coins(amount)), function()
+			-- A buyout is a bid of the buyout's amount (the call first: nothing done before it in the click).
+			if ns.Purchase("PlaceBid", id, amount) then
+				ns.Bought = name
+			else
 				ns.BuyInGame(itemID, link, itemName)
 			end
 		end)
@@ -601,10 +617,10 @@ local function Bid()
 	if not ns.BuyDirect() then return ns.BuyInGame(chosen.id, chosen.link, chosen.name) end
 	local id, name = auction.id, chosen.link or chosen.name
 	local itemID, link, itemName = chosen.id, chosen.link, chosen.name
-	Skin.Ask(L.CONFIRM_BID:format(U.Coins(amount), name), function()
-		ns.BidOn = name
-		if not ns.Purchase("PlaceBid", id, amount) then
-			ns.BidOn = nil
+	ns.AskClick(L.CONFIRM_BID:format(U.Coins(amount), name), function()
+		if ns.Purchase("PlaceBid", id, amount) then
+			ns.BidOn = name
+		else
 			ns.BuyInGame(itemID, link, itemName)
 		end
 	end)
@@ -939,14 +955,15 @@ local function Build(page)
 	buttons.bid = Skin.Button(main, L.BID_BUTTON, Bid, nil, 100)
 	buttons.bid:SetHeight(36)
 	buttons.bid:SetPoint("RIGHT", buttons.buy, "LEFT", -8, 0)
-	-- (refused by the game once: "Buy in the game's window", no bid button; tried again: as before)
-	table.insert(ns.buyModeHooks, function()
-		local direct = ns.BuyDirect()
+	-- (refused by the game this session, for the kind of the one chosen: "Buy in the game's window", no bid
+	-- button for an item; tried again, or the next session: as before)
+	buttons.words = function()
+		local direct = ns.BuyDirect(chosen and chosen.commodity)
 		buttons.buy:SetText(direct and L.BUY or L.GEAR_BUY_IN_GAME)
 		if buttons.buy.Fit then buttons.buy:Fit() end
 		if not direct then buttons.bid:Hide() elseif chosen and not chosen.commodity then buttons.bid:Show() end
-	end)
-	if not ns.BuyDirect() then ns.buyModeHooks[#ns.buyModeHooks]() end
+	end
+	table.insert(ns.buyModeHooks, buttons.words)
 	buttons.shopping = Skin.Button(main, L.TO_SHOPPING, ToShopping)
 	buttons.shopping:SetHeight(36)
 	buttons.shopping:SetPoint("BOTTOMLEFT")
@@ -1115,15 +1132,27 @@ function ns.SearchFor(text)
 end
 
 -- From the shopping list: this item, chosen at once (its auctions looked at).
-function ns.BuyItem(id, name)
-	local key = Safe(AH.MakeItemKey, id)
+-- want ({ link, buyout }, from Gear): the auction of that very piece (its variant, its price) chosen once they come.
+function ns.BuyItem(id, name, want)
+	local key
+	if want and want.link then
+		-- (its level and suffix, "of the Bear": the game files each variant under its own key)
+		local text = want.link:match("item:([%-%d:]+)")
+		local suffix, count = nil, 0
+		for part in (text and text .. ":" or ""):gmatch("([^:]*):") do
+			count = count + 1
+			if count == 7 then suffix = tonumber(part) end
+		end
+		key = Safe(AH.MakeItemKey, id, Clean(Safe(C_Item and C_Item.GetDetailedItemLevelInfo, want.link)) or 0, suffix or 0)
+	end
+	key = key or Safe(AH.MakeItemKey, id)
 	if not key then return ns.SearchFor(name) end
 	ns.Open("buy")
 	if box then
 		box:SetText(name or "")
 		box:ClearFocus()
 	end
-	local entry = { key = key, id = id, name = name or "", quality = 1 }
+	local entry = { key = key, id = id, name = name or "", quality = 1, want = want }
 	ns.Describe(entry)
 	-- (a search waiting or unanswered let go: this item takes its place)
 	pendingSearch, again, unread = nil, nil, false
@@ -1283,11 +1312,12 @@ ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
 	local purchase = buying
 	local text = L.CONFIRM_BUY:format(L.POST_WHAT:format(purchase.quantity, purchase.name), U.Coins(Clean(total) or 0))
 	local answered = false
-	local question = Skin.Ask(text,
+	local question = ns.AskClick(text,
 		function()
+			if buying ~= purchase then answered = true return end
+			local took = ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.quantity)
 			answered = true
-			if buying ~= purchase then return end
-			if ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.quantity) then
+			if took then
 				Guard(purchase)
 			else
 				buying = nil

@@ -97,8 +97,8 @@ local CANCEL_WAIT = 15 -- seconds
 local cancelingAt = 0
 local function SendCancel(entry)
 	local name = entry.link or entry.name
-	canceling, cancelingAt = name, GetTime()
 	local ran, refused = ns.Call("CancelAuction", entry.auctionID)
+	canceling, cancelingAt = name, GetTime()
 	if refused or not ran then
 		CancelInGame(name)
 		return false
@@ -110,10 +110,10 @@ local function SendCancel(entry)
 end
 
 local function Cancel(entry)
-	-- (the game refused a cancel from here before: straight to its window)
+	-- (the game refused a cancel from here this session: straight to its window)
 	if ns.Restricted("cancel") then return CancelInGame(entry.link or entry.name) end
 	local cost = Clean(Safe(AH.GetCancelCost, entry.auctionID)) or 0
-	Skin.Ask(L.CONFIRM_CANCEL:format(entry.link or entry.name, U.Coins(cost)), function() SendCancel(entry) end)
+	ns.AskClick(L.CONFIRM_CANCEL:format(entry.link or entry.name, U.Coins(cost)), function() SendCancel(entry) end)
 end
 
 ns.FollowCancel = function(entry) return Cancel(entry) end -- (tests)
@@ -195,9 +195,12 @@ local function CancelNext()
 	if not item then return end
 	if item.entry.auctionID ~= takeBack.shown then return UpdateTakeBack() end
 	if ns.Restricted("cancel") then return CancelInGame(item.entry.link or item.entry.name) end
+	-- (the cancel first, in the click: nothing drawn before it)
+	local sent
+	ns.Click(function() sent = SendCancel(item.entry) end)
+	if not sent then return UpdateTakeBack() end
 	takeBack.at = GetTime()
 	takeBack.auction = item.entry.auctionID
-	if not SendCancel(item.entry) then return UpdateTakeBack() end
 	UpdateTakeBack()
 	-- (unanswered: the button given back once the wait is over)
 	C_Timer.After(10.1, UpdateTakeBack)
@@ -274,10 +277,10 @@ local function BidAgain(entry)
 	local amount = entry.minBid
 	if not amount then return end
 	if not ns.BuyDirect() then return ns.BuyInGame(entry.id, entry.link, entry.name) end
-	Skin.Ask(L.CONFIRM_BID:format(U.Coins(amount), entry.link or entry.name), function()
-		ns.BidOn = entry.link or entry.name
-		if not ns.Purchase("PlaceBid", entry.auctionID, amount) then
-			ns.BidOn = nil
+	ns.AskClick(L.CONFIRM_BID:format(U.Coins(amount), entry.link or entry.name), function()
+		if ns.Purchase("PlaceBid", entry.auctionID, amount) then
+			ns.BidOn = entry.link or entry.name
+		else
 			ns.BuyInGame(entry.id, entry.link, entry.name)
 		end
 	end)
@@ -286,10 +289,10 @@ end
 local function Buyout(entry)
 	if not entry.buyout then return end
 	if not ns.BuyDirect() then return ns.BuyInGame(entry.id, entry.link, entry.name) end
-	Skin.Ask(L.CONFIRM_BUY:format(entry.link or entry.name, U.Coins(entry.buyout)), function()
-		ns.Bought = entry.link or entry.name
-		if not ns.Purchase("PlaceBid", entry.auctionID, entry.buyout) then
-			ns.Bought = nil
+	ns.AskClick(L.CONFIRM_BUY:format(entry.link or entry.name, U.Coins(entry.buyout)), function()
+		if ns.Purchase("PlaceBid", entry.auctionID, entry.buyout) then
+			ns.Bought = entry.link or entry.name
+		else
 			ns.BuyInGame(entry.id, entry.link, entry.name)
 		end
 	end)

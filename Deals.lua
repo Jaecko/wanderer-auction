@@ -300,13 +300,15 @@ local function Buy()
 	if not (deal and entry and deal.gain > 0) or buying or bidding then return end
 	local name = entry.link or entry.name
 	-- (the game refused a purchase from here before: the item given as a link, bought in the game's window)
-	if not ns.BuyDirect() then return ns.BuyInGame(id, entry.link, entry.name) end
+	if not ns.BuyDirect(entry.commodity) then return ns.BuyInGame(id, entry.link, entry.name) end
 	local money = Clean(Safe(GetMoney)) or 0
 	if entry.commodity then
 		if deal.cost > money then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(deal.cost))) end
 		-- The game tells the final price first (COMMODITY_PRICE_UPDATED): checked, then asked.
 		buying = { id = id, count = deal.count, cost = deal.cost, vendor = deal.vendor, name = name }
-		if ns.Purchase("StartCommoditiesPurchase", id, deal.count) then
+		local took
+		ns.Click(function() took = ns.Purchase("StartCommoditiesPurchase", id, deal.count) end)
+		if took then
 			Guard(buying)
 		else
 			buying = nil
@@ -319,12 +321,11 @@ local function Buy()
 		if auction.buyout > money then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(auction.buyout))) end
 		if auction.buyout >= deal.vendor * auction.quantity then return end
 		local purchase = { id = id, count = auction.quantity, cost = auction.buyout, vendor = deal.vendor, name = name }
-		Skin.Ask(Question(name, auction.quantity, auction.buyout, deal.vendor), function()
-			bidding = purchase
+		ns.AskClick(Question(name, auction.quantity, auction.buyout, deal.vendor), function()
 			if not ns.Purchase("PlaceBid", auction.id, auction.buyout) then
-				bidding = nil
 				return ns.BuyInGame(id, entry.link, entry.name)
 			end
+			bidding = purchase
 			-- (no word from the game: let go, the item looked at again)
 			C_Timer.After(10, function() if bidding == purchase then bidding = nil; Look(id) end end)
 		end)
@@ -357,12 +358,13 @@ ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
 	end
 	purchase.cost = total
 	local answered = false
-	local question = Skin.Ask(Question(purchase.name, purchase.count, total, purchase.vendor),
+	local question = ns.AskClick(Question(purchase.name, purchase.count, total, purchase.vendor),
 		function()
-			answered = true
 			if buying == purchase then
+				local took = ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.count)
+				answered = true
 				purchase.confirmed = true
-				if ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.count) then
+				if took then
 					Guard(purchase)
 				else
 					buying = nil
@@ -479,7 +481,7 @@ function DrawDetail()
 	end
 	detail.why:SetText(why)
 	detail.buy:SetEnabled(some and deal.gain > 0 and not buying and not bidding)
-	detail.buy:SetText(not ns.BuyDirect() and L.GEAR_BUY_IN_GAME or entry.commodity and L.DEAL_BUY_ALL or L.DEAL_BUY_ONE)
+	detail.buy:SetText(not ns.BuyDirect(entry.commodity) and L.GEAR_BUY_IN_GAME or entry.commodity and L.DEAL_BUY_ALL or L.DEAL_BUY_ONE)
 	if detail.buy.Fit then detail.buy:Fit() end
 end
 

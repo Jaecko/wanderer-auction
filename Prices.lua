@@ -663,26 +663,27 @@ function ns.InitTooltip()
 end
 
 -- Restricted calls -----------------------------------------------------------------------------------------------
--- WoW Forever may refuse what an addon asks of the auction house: a purchase (PlaceBid, StartCommoditiesPurchase,
--- ConfirmCommoditiesPurchase), a sale (PostItem, PostCommodity), the confirmation of a sale the game warned about
--- (ConfirmPostItem, ConfirmPostCommodity), a cancel (CancelAuction). Each call is made inside the player's own click
--- (Buy, Deals, Follow, Sell: the question's button), with plain numbers. A call the game drops raises no error: it
--- is heard as ADDON_ACTION_BLOCKED or ADDON_ACTION_FORBIDDEN, for Wanderer Auction (or Wanderer, whose question's
--- button runs it), possibly named "UNKNOWN()". Then it is kept for the account, per kind (buy, post, confirm,
--- cancel): that kind's buttons give the item as a link in the chat and show the game's own window, where the
--- player does it. WoW Forever refuses purchases, confirmations and cancels every time, so those three kinds are
--- refused from the start (DEFAULT_REFUSED: the function is never called, no red error of the game for a new player);
--- only a sale (post) is tried. "/wauction buy" tells where it stands; "/wauction buy retry" lifts the default and
--- tries each kind once again from Wanderer (refused again, it is kept and the call is never made again).
+-- WoW Forever may refuse what an addon asks of the auction house: a bid or buyout (PlaceBid), a lot's purchase
+-- (StartCommoditiesPurchase, ConfirmCommoditiesPurchase), a sale (PostItem, PostCommodity), the confirmation of a
+-- sale the game warned about (ConfirmPostItem, ConfirmPostCommodity), a cancel (CancelAuction). Each call is made
+-- inside the player's own click, the first thing done in it (Buy, Deals, Follow, Sell: the question's button, asked
+-- with inClick so the question is still shown), with plain numbers. A call the game drops raises no error: it is
+-- heard as ADDON_ACTION_BLOCKED or ADDON_ACTION_FORBIDDEN, for Wanderer Auction (or Wanderer, whose question's
+-- button runs it), possibly named "UNKNOWN()". Then that kind is kept refused for the session only (a /reload tries
+-- again): its buttons give the item as a link in the chat and show the game's own window, where the player does it.
+-- Single purchases (buy: PlaceBid) and lots (lot: the commodities' two calls) are two kinds, so one refused never
+-- blocks the other. The last refusals are listed in the account's saved variables (for us to read, never used).
+-- "/wauction buy" tells where it stands; "/wauction buy retry" lifts the refusals now.
 local KIND_OF = {
-	PlaceBid = "buy", StartCommoditiesPurchase = "buy", ConfirmCommoditiesPurchase = "buy",
+	PlaceBid = "buy", StartCommoditiesPurchase = "lot", ConfirmCommoditiesPurchase = "lot",
 	PostItem = "post", PostCommodity = "post", ConfirmPostItem = "confirm", ConfirmPostCommodity = "confirm",
 	CancelAuction = "cancel",
 }
-local KINDS = { "buy", "post", "confirm", "cancel" }
-local DEFAULT_REFUSED = { buy = true, confirm = true, cancel = true }
-local DEFAULT_KEPT = { refused = true, action = "", when = "", default = true }
+local KINDS = { "buy", "lot", "post", "confirm", "cancel" }
+local KEPT_REFUSALS = 10
+local refused = {} -- kind -> { action, when } (this session only)
 local refusedNow = false
+local answering = false -- inside a question's yes (or a click run by ns.Click)
 ns.buyModeHooks = {} -- what to redraw when the mode changes (the buttons' words)
 
 local function PurchaseState()
@@ -690,46 +691,61 @@ local function PurchaseState()
 	return WandererAuctionAccountDB
 end
 
--- The refusal kept for a kind (what, when), or nil while it is done from Wanderer. (buy: the purchases' own.)
-function ns.Restricted(kind)
+-- (the refusals once kept for the account, and the default refusal: gone, the game is asked again)
+do
 	local state = PurchaseState()
-	local kept
-	if kind == "buy" then kept = state.purchase else kept = type(state.restricted) == "table" and state.restricted[kind] or nil end
-	if type(kept) == "table" and kept.refused then return kept end
-	-- (no refusal kept yet: the game's known answer, until a retry is asked for)
-	if DEFAULT_REFUSED[kind] and not state.tryDirect then return DEFAULT_KEPT end
-	return nil
+	state.purchase, state.restricted, state.tryDirect = nil, nil, nil
 end
-function ns.BuyRefused() return ns.Restricted("buy") end
-function ns.BuyDirect() return ns.Restricted("buy") == nil end
+
+-- The refusal kept for a kind (what, when), or nil while it is done from Wanderer.
+function ns.Restricted(kind) return refused[kind] end
+-- Buying from Wanderer allowed: a lot's purchase (commodity) or a single item's.
+function ns.BuyDirect(commodity) return refused[commodity and "lot" or "buy"] == nil end
+
+-- fn run as the player's click (the call it makes is noted as made in a click).
+function ns.Click(fn, ...)
+	local was = answering
+	answering = true
+	local ran, err = pcall(fn, ...)
+	answering = was
+	if not ran then error(err, 0) end
+end
+
+-- A question whose yes does the restricted call first, in the click: the question still shown, closed after.
+function ns.AskClick(text, accept, refuse, opts)
+	opts = opts or {}
+	opts.inClick = true
+	return W.Skin.Ask(text, function(...) return ns.Click(accept, ...) end, refuse, opts)
+end
 
 local function ModeChanged()
 	for _, redraw in ipairs(ns.buyModeHooks) do pcall(redraw) end
 end
 
--- A call refused: kept, said once for a purchase (the same refusal twice says nothing more); the other kinds'
--- words are their callers' (they hold the item's link).
+-- A call refused: kept for the session, said once for a purchase (the same refusal twice says nothing more); the
+-- other kinds' words are their callers' (they hold the item's link). The last ten are written down.
+local lastKind, lastName, calledAt, calledIn = "buy", "?", -math.huge, false
 local function Refused(action, kind)
 	kind = kind or "buy"
 	refusedNow = true
-	if ns.Restricted(kind) then return end
 	local state = PurchaseState()
-	local kept = { refused = true, action = tostring(action or "?"), when = date and date("%Y-%m-%d %H:%M:%S") or "" }
-	if kind == "buy" then
-		state.purchase = kept
+	local log = type(state.refusals) == "table" and state.refusals or {}
+	state.refusals = log
+	table.insert(log, { name = lastName, action = tostring(action or "?"), when = date and date("%Y-%m-%d %H:%M:%S") or "",
+		inClick = calledIn, combat = InCombatLockdown and InCombatLockdown() and true or false })
+	while #log > KEPT_REFUSALS do table.remove(log, 1) end
+	if refused[kind] then return end
+	refused[kind] = { action = tostring(action or "?"), when = date and date("%Y-%m-%d %H:%M:%S") or "" }
+	if kind == "buy" or kind == "lot" then
 		if W and W.Print then W.Print(L.PURCHASE_REFUSED) end
-	else
-		state.restricted = type(state.restricted) == "table" and state.restricted or {}
-		state.restricted[kind] = kept
 	end
 	ModeChanged()
 end
-ns.BuyRefusedNow = function(action) Refused(action, "buy") end -- (tests)
+ns.BuyRefusedNow = function(action, kind) Refused(action, kind or "buy") end -- (tests)
 
 -- "/wauction buy retry": everything done from Wanderer again (refused again, it falls back again).
 function ns.BuyRetry()
-	local state = PurchaseState()
-	state.purchase, state.restricted, state.tryDirect = nil, nil, true
+	refused = {}
 	if W and W.Print then W.Print(L.PURCHASE_RETRY) end
 	ModeChanged()
 end
@@ -737,35 +753,35 @@ end
 -- "/wauction buy": where it stands.
 function ns.BuyReport()
 	if not (W and W.Print) then return end
-	local kept = ns.Restricted("buy")
-	if kept and kept.default then W.Print(L.PURCHASE_DEFAULT)
-	elseif kept then W.Print(L.PURCHASE_GAME:format(kept.when ~= "" and kept.when or "?"))
-	else W.Print(L.PURCHASE_DIRECT) end
+	local any
 	for _, kind in ipairs(KINDS) do
-		local other = kind ~= "buy" and ns.Restricted(kind)
-		if other and not other.default then W.Print(L.RESTRICTED_KEPT:format(other.action, other.when ~= "" and other.when or "?")) end
+		local kept = refused[kind]
+		if kept then
+			any = true
+			W.Print(L.RESTRICTED_KEPT:format(kept.action, kept.when ~= "" and kept.when or "?"))
+		end
 	end
+	if not any then W.Print(L.PURCHASE_DIRECT) end
 end
 
 -- One of the game's restricted functions, called now (in the player's click). Returns: did it run (no Lua error),
 -- did the game refuse it (the kind kept: the caller lets its action go and gives it in the game's window), then
 -- what the game answered (or the error).
-local lastKind, calledAt = "buy", -math.huge -- (what was last called, and when: a refusal heard just after is its own)
 local REFUSAL_WINDOW = 2 -- seconds
 function ns.Call(name, ...)
 	local kind = KIND_OF[name] or "buy"
-	-- (refused already, by default or kept: never asked again, the caller gives it in the game's window)
-	if ns.Restricted(kind) then return true, true, nil end
-	refusedNow, lastKind, calledAt = false, kind, GetTime()
+	-- (refused already this session: not asked again, the caller gives it in the game's window)
+	if refused[kind] then return true, true, nil end
+	refusedNow, lastKind, lastName, calledAt, calledIn = false, kind, name, GetTime(), answering
 	local ran, answer = pcall(ns.AH[name], ...)
-	if not ran and not refusedNow and kind == "buy" then Refused("error: " .. tostring(name), kind) end
+	if not ran and not refusedNow and (kind == "buy" or kind == "lot") then Refused("error: " .. tostring(name), kind) end
 	return ran, refusedNow, answer
 end
 
--- A purchase: true when the game took it, false when it refused it (the state kept, said once).
+-- A purchase: true when the game took it, false when it refused it (kept for the session, said once).
 function ns.Purchase(name, ...)
-	local _, refused = ns.Call(name, ...)
-	return not refused
+	local _, blocked = ns.Call(name, ...)
+	return not blocked
 end
 
 -- A purchase, a sale or a cancel the game never answers: its flag let go after a while (re-armed at each step; kept
@@ -810,7 +826,7 @@ do
 		for name in pairs(KIND_OF) do
 			if action:find(name, 1, true) and (not found or #name > #found) then found = name end
 		end
-		if found then return Refused(action, KIND_OF[found]) end
+		if found then lastName = found; return Refused(action, KIND_OF[found]) end
 		-- (WoW Forever may name the action "UNKNOWN()": any refusal right after one of our calls is its own)
 		if GetTime() - calledAt <= REFUSAL_WINDOW then return Refused(action ~= "" and action or "UNKNOWN()", lastKind) end
 	end)

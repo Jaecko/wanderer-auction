@@ -744,15 +744,16 @@ local function Confirmation(sale)
 	if posting ~= sale or sale.asked then return end
 	sale.asked = true
 	if ns.Restricted("confirm") then return SaleToGame(sale, L.SELL_CONFIRM_GAME) end
-	Skin.Ask(L.CONFIRM, function()
-		-- (the game's answer waited for from the yes: a slow yes never gives the button back before it)
-		sale.at = GetTime()
+	ns.AskClick(L.CONFIRM, function()
+		-- (the call first, in the click; the game's answer waited for from the yes: a slow yes never gives the button
+		-- back before it)
 		local ran, refused, problem
 		if sale.commodity then
 			ran, refused, problem = ns.Call("ConfirmPostCommodity", sale.location, sale.duration, sale.quantity, sale.unit)
 		else
 			ran, refused, problem = ns.Call("ConfirmPostItem", sale.location, sale.duration, sale.quantity, sale.bid, sale.unit)
 		end
+		sale.at = GetTime()
 		if refused then return SaleToGame(sale, L.SELL_CONFIRM_GAME) end
 		if not ran then
 			if posting == sale then posting = nil end
@@ -810,7 +811,7 @@ local function Post()
 		question = L.ASK_LOW:format(U.Coins(ns.Market(entry.id) or 0))
 	end
 	if not question then return SendSale(sale) end
-	Skin.Ask(question, function()
+	ns.AskClick(question, function()
 		if posting or not InPlace(entry) then return end
 		if not ns.Ready() then
 			detail.last = { L.HOUSE_BUSY, "warn" }
@@ -820,7 +821,7 @@ local function Post()
 	end)
 end
 ns.SellPost = Post
--- (the game refused a sale, or its confirmation, from here before: the button says where it is done)
+-- (the game refused a sale, or its confirmation, from here this session: the button says where it is done)
 table.insert(ns.buyModeHooks, function() if selected and list and list:IsVisible() then UpdateSale() end end)
 
 function WandererAuction_PostNext()
