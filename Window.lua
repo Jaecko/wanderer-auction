@@ -137,6 +137,9 @@ local function HookGameWindow()
 	local frame = _G.AuctionHouseFrame
 	if hooked or not frame then return end
 	hooked = true
+	-- Kept off-screen, not tucked: AuctionHouseFrame registers its events in OnShow (AUCTION_HOUSE_FRAME_EVENTS: the errors, the
+	-- post warning and error dialogs, the created and won notices) and sets its display mode there; a tucked one would never
+	-- hear them, and the game's own posting would go silent.
 	placeGame = W.Skin.AsideGameWindow(frame, function() return atAuction and mode == "wanderer" end)
 	-- An item of your bags right-clicked: chosen to sell, here.
 	if frame.SetPostItem then
