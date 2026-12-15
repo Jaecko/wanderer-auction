@@ -321,7 +321,8 @@ local function Buy()
 		if auction.buyout > money then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(auction.buyout))) end
 		if auction.buyout >= deal.vendor * auction.quantity then return end
 		local purchase = { id = id, count = auction.quantity, cost = auction.buyout, vendor = deal.vendor, name = name }
-		ns.AskClick(Question(name, auction.quantity, auction.buyout, deal.vendor), function()
+		-- (its price and its gain are on the page: the click is the word, the call goes straight from it)
+		ns.Click(function()
 			if not ns.Purchase("PlaceBid", auction.id, auction.buyout) then
 				return ns.BuyInGame(id, entry.link, entry.name)
 			end
@@ -351,10 +352,21 @@ ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
 	local purchase = buying
 	total = Clean(total) or 0
 	-- (dearer than counted: someone bought the cheapest meanwhile; or no gain left: nothing bought, said why)
-	if total <= 0 or total > purchase.cost or total >= purchase.vendor * purchase.count then
+	if total <= 0 or total >= purchase.vendor * purchase.count then
 		CancelPurchase(purchase)
 		W.Print(L.DEAL_PRICE_MOVED:format(U.Coins(purchase.cost), U.Coins(total)))
 		return Look(purchase.id)
+	end
+	-- Not dearer than the page said: bought at once, no question. Dearer (the gain still there): asked.
+	if total <= purchase.cost then
+		purchase.confirmed = true
+		if ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.count) then
+			Guard(purchase)
+		else
+			buying = nil
+			ns.BuyInGame(purchase.id, nil, purchase.name)
+		end
+		return
 	end
 	purchase.cost = total
 	local answered = false

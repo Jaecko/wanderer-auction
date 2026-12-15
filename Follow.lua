@@ -289,7 +289,8 @@ end
 local function Buyout(entry)
 	if not entry.buyout then return end
 	if not ns.BuyDirect() then return ns.BuyInGame(entry.id, entry.link, entry.name) end
-	ns.AskClick(L.CONFIRM_BUY:format(entry.link or entry.name, U.Coins(entry.buyout)), function()
+	-- (the button says "Buy" with its price: the click is the word)
+	ns.Click(function()
 		if ns.Purchase("PlaceBid", entry.auctionID, entry.buyout) then
 			ns.Bought = entry.link or entry.name
 		else
