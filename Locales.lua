@@ -423,6 +423,13 @@ local LOCALES = {
 		LEDGER_BUTTON = "Sales report",
 		LEDGER_SHOW = "Show",
 		LEDGER_BUTTON_DESC = "Writes in the chat what sold, what came back and the deposits lost.",
+		MARKET_NOW = "Best time to sell: %d %% above the day's price until %d:00.",
+		MARKET_WAIT = "Wait for %d:00: %d %% more as a rule (%d days out of %d).",
+		MARKET_ANY = "The hour changes little.",
+		MARKET_MERCHANT = "Better at a merchant: it sells %d %% of the time, its returns would cost about %s in deposits.",
+		MARKET_CHANCE = "Sells %d %% of the time.",
+		MARKET_UP = "Up %d %% in a week.",
+		MARKET_DOWN = "Down %d %% in a week.",
 		SELL_QUEST_NOTE = "%s asks for %d (you have %d).",
 	},
 }

@@ -420,5 +420,12 @@ ns.LOCALES.deDE = {
 		LEDGER_BUTTON = "Verkaufsbilanz",
 		LEDGER_SHOW = "Anzeigen",
 		LEDGER_BUTTON_DESC = "Schreibt in den Chat, was verkauft wurde, was zurückkam und welche Anzahlungen verloren sind.",
+		MARKET_NOW = "Jetzt ist die beste Zeit: %d %% über dem Tagespreis, bis %d Uhr.",
+		MARKET_WAIT = "Warte bis %d Uhr: meist %d %% mehr (an %d von %d Tagen).",
+		MARKET_ANY = "Die Uhrzeit macht kaum einen Unterschied.",
+		MARKET_MERCHANT = "Besser beim Händler: verkauft sich in %d %% der Fälle, die Rückläufer würden etwa %s an Gebühren kosten.",
+		MARKET_CHANCE = "Verkauft sich in %d %% der Fälle.",
+		MARKET_UP = "In einer Woche um %d %% gestiegen.",
+		MARKET_DOWN = "In einer Woche um %d %% gefallen.",
 		SELL_QUEST_NOTE = "%s verlangt %d (du hast %d).",
 }

@@ -420,5 +420,12 @@ ns.LOCALES.koKR = {
 		LEDGER_BUTTON = "판매 결산",
 		LEDGER_SHOW = "보기",
 		LEDGER_BUTTON_DESC = "팔린 것, 돌아온 것, 잃은 보증금을 대화창에 적습니다.",
+		MARKET_NOW = "지금이 적기입니다: 하루 시세보다 %d %% 높음, %d시까지.",
+		MARKET_WAIT = "%d시까지 기다리세요: 보통 %d %% 더 받습니다(%d일/%d일).",
+		MARKET_ANY = "시간대는 거의 상관없습니다.",
+		MARKET_MERCHANT = "상인이 낫습니다: 판매 확률 %d %%, 반송 보증금이 약 %s 듭니다.",
+		MARKET_CHANCE = "판매 확률 %d %%.",
+		MARKET_UP = "일주일 새 %d %% 상승.",
+		MARKET_DOWN = "일주일 새 %d %% 하락.",
 		SELL_QUEST_NOTE = "%s: %d개 필요 (보유 %d개).",
 }

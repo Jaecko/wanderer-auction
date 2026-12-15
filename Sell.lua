@@ -544,6 +544,11 @@ function UpdateSale()
 	local advice, mood = ns.VerdictText(selected.link, Vendor(selected), price, most, deposit and deposit / math.max(1, quantity), quantity)
 	detail.verdict:SetText(advice or "")
 	if advice then detail.verdict:SetTextColor(Skin.RGB(mood)) end
+	if detail.market then
+		local said, how = ns.MarketText(selected.link, Vendor(selected), price, deposit and deposit / math.max(1, quantity), mood == "bad")
+		detail.market:SetText(said or "")
+		if said then detail.market:SetTextColor(Skin.RGB(how)) end
+	end
 	-- (an item's starting bid, said: nothing hidden; a commodity has none)
 	local bid = not selected.commodity and price > 0 and StartBid(price) or nil
 	detail.bid:SetText(bid and U.Coins(bid) or "")
@@ -962,7 +967,14 @@ local function Build(page)
 	detail.verdict:SetJustifyH("LEFT")
 	-- How many, how long.
 	local qtyCaps = Skin.Caps(frame, L.SELL_QUANTITY)
-	qtyCaps:SetPoint("TOPLEFT", detail.verdict, "BOTTOMLEFT", 0, -14)
+	-- (the market through the day, only with its companion: Market.lua)
+	if ns.HasMarket and ns.HasMarket() then
+		detail.market = Skin.Text(frame, "GameTooltipTextSmall", "soft")
+		detail.market:SetPoint("TOPLEFT", detail.verdict, "BOTTOMLEFT", 0, -6)
+		detail.market:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+		detail.market:SetJustifyH("LEFT")
+	end
+	qtyCaps:SetPoint("TOPLEFT", detail.market or detail.verdict, "BOTTOMLEFT", 0, -14)
 	detail.qtyBox = Skin.CreateInput(frame, nil, 5)
 	detail.qtyBox:SetSize(70, 32)
 	if detail.qtyBox.SetNumeric then detail.qtyBox:SetNumeric(true) end

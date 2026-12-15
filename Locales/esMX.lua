@@ -420,5 +420,12 @@ ns.LOCALES.esES = {
 		LEDGER_BUTTON = "Balance de ventas",
 		LEDGER_SHOW = "Mostrar",
 		LEDGER_BUTTON_DESC = "Escribe en el chat lo vendido, lo devuelto y los depósitos perdidos.",
+		MARKET_NOW = "Es buen momento: un %d %% por encima del precio del día, hasta las %d:00.",
+		MARKET_WAIT = "Espera a las %d:00: un %d %% más por lo general (%d días de %d).",
+		MARKET_ANY = "La hora apenas cambia nada.",
+		MARKET_MERCHANT = "Mejor a un mercader: se vende el %d %% de las veces, sus devoluciones costarían unos %s en depósitos.",
+		MARKET_CHANCE = "Se vende el %d %% de las veces.",
+		MARKET_UP = "Sube un %d %% en una semana.",
+		MARKET_DOWN = "Baja un %d %% en una semana.",
 		SELL_QUEST_NOTE = "%s pide %d (tienes %d).",
 }

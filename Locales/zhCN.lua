@@ -420,5 +420,12 @@ ns.LOCALES.zhCN = {
 		LEDGER_BUTTON = "销售结算",
 		LEDGER_SHOW = "显示",
 		LEDGER_BUTTON_DESC = "在聊天框中列出已售出、被退回的物品和损失的保证金。",
+		MARKET_NOW = "现在正是时候：比当日价格高 %d %%，到 %d 点为止。",
+		MARKET_WAIT = "等到 %d 点：通常多 %d %%（%d 天，共 %d 天）。",
+		MARKET_ANY = "时段几乎没有影响。",
+		MARKET_MERCHANT = "卖给商人更好：售出率 %d %%，退回的押金约需 %s。",
+		MARKET_CHANCE = "售出率 %d %%。",
+		MARKET_UP = "一周上涨 %d %%。",
+		MARKET_DOWN = "一周下跌 %d %%。",
 		SELL_QUEST_NOTE = "%s 需要 %d 个（你有 %d 个）。",
 }

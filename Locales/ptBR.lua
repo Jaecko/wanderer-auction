@@ -420,5 +420,12 @@ ns.LOCALES.ptBR = {
 		LEDGER_BUTTON = "Balanço de vendas",
 		LEDGER_SHOW = "Mostrar",
 		LEDGER_BUTTON_DESC = "Escreve no bate-papo o que foi vendido, o que voltou e os depósitos perdidos.",
+		MARKET_NOW = "É a melhor hora: %d %% acima do preço do dia, até as %d:00.",
+		MARKET_WAIT = "Espere até as %d:00: %d %% a mais em geral (%d dias em %d).",
+		MARKET_ANY = "A hora quase não muda nada.",
+		MARKET_MERCHANT = "Melhor num mercador: vende em %d %% das vezes, as devoluções custariam cerca de %s em depósitos.",
+		MARKET_CHANCE = "Vende em %d %% das vezes.",
+		MARKET_UP = "Subiu %d %% em uma semana.",
+		MARKET_DOWN = "Caiu %d %% em uma semana.",
 		SELL_QUEST_NOTE = "%s pede %d (você tem %d).",
 }

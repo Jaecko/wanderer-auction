@@ -420,5 +420,12 @@ ns.LOCALES.itIT = {
 		LEDGER_BUTTON = "Bilancio vendite",
 		LEDGER_SHOW = "Mostra",
 		LEDGER_BUTTON_DESC = "Scrive in chat cosa è stato venduto, cosa è tornato e i depositi persi.",
+		MARKET_NOW = "È il momento giusto: %d %% sopra il prezzo del giorno, fino alle %d:00.",
+		MARKET_WAIT = "Aspetta le %d:00: di solito il %d %% in più (%d giorni su %d).",
+		MARKET_ANY = "L'ora cambia ben poco.",
+		MARKET_MERCHANT = "Meglio da un mercante: si vende nel %d %% dei casi, i ritorni costerebbero circa %s di depositi.",
+		MARKET_CHANCE = "Si vende nel %d %% dei casi.",
+		MARKET_UP = "In salita del %d %% in una settimana.",
+		MARKET_DOWN = "In calo del %d %% in una settimana.",
 		SELL_QUEST_NOTE = "%s ne richiede %d (ne hai %d).",
 }
