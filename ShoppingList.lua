@@ -248,12 +248,49 @@ function ns.RefreshList()
 	Badges()
 end
 
+-- The merchant's window on the screen: Wanderer's when it stands in place of the game's, then kept out of sight with all
+-- it holds, else the game's. A piece of ours beside him stands against that one.
+local followers = {}
+local function Follow()
+	for _, place in ipairs(followers) do place() end
+end
+function ns.MerchantHost()
+	local mine = rawget(_G, "WandererMerchantWindow")
+	return mine and mine:IsShown() and mine or MerchantFrame
+end
+
+-- place(): puts a piece against ns.MerchantHost(), called at each visit and when the player goes from one window to the other.
+function ns.FollowMerchant(place)
+	followers[#followers + 1] = place
+end
+
+local watched
+local function FollowSoon()
+	local mine = rawget(_G, "WandererMerchantWindow")
+	if mine and watched ~= mine then
+		watched = mine
+		mine:HookScript("OnShow", FollowSoon)
+		mine:HookScript("OnHide", FollowSoon)
+	end
+	-- (a moment later: both windows have had their say)
+	C_Timer.After(0, Follow)
+end
+
 -- On the merchant's window, a side tab (as the spellbook's): the list beside him.
 local function MerchantTab()
 	if tab or not MerchantFrame then return end
 	tab = CreateFrame("Button", "WandererAuctionShoppingTab", MerchantFrame)
 	tab:SetSize(32, 32)
-	tab:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 0, -48)
+	tab.padOutside = true
+	local function Place()
+		local host = ns.MerchantHost()
+		if not host then return end
+		tab:SetParent(host)
+		tab:ClearAllPoints()
+		tab:SetPoint("TOPLEFT", host, "TOPRIGHT", 0, -48)
+	end
+	Place()
+	ns.FollowMerchant(Place)
 	local ground = tab:CreateTexture(nil, "BACKGROUND")
 	ground:SetSize(64, 64)
 	ground:SetPoint("TOPLEFT", -3, 11)
@@ -293,6 +330,7 @@ ns.AtStart(function()
 	events:SetScript("OnEvent", function(_, event)
 		if event == "MERCHANT_SHOW" then
 			MerchantTab()
+			FollowSoon()
 			if tab then tab:SetShown(ns.On()) end
 			Badges()
 		elseif event == "AUCTION_HOUSE_SHOW" or event == "AUCTION_HOUSE_CLOSED" then

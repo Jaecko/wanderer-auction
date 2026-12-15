@@ -428,4 +428,7 @@ ns.LOCALES.itIT = {
 		MARKET_UP = "In salita del %d %% in una settimana.",
 		MARKET_DOWN = "In calo del %d %% in una settimana.",
 		SELL_QUEST_NOTE = "%s ne richiede %d (ne hai %d).",
+		HELP_DEALS_PAD = "Per aggiungere un oggetto: prendilo in mano nelle tue borse, torna qui con un grilletto, poi il pulsante in basso sulla casella in alto; o «Aggiungi agli affari» in Vendi e Compra. Cerca tutti riguarda ognuno. Pulsante in basso su un oggetto: ciò che rende a destra, e Compra tutto (il prezzo finale controllato prima del tuo sì). Da un mercante, un pulsante sopra la sua finestra rivende ciò che è stato comprato così.",
+		DEALS_DROP_PAD = "Aggiungi un oggetto: prendilo in mano nelle tue borse, poi il pulsante in basso qui.",
+		DEALS_EMPTY_PAD = "Nessun oggetto seguito. Prendine uno in mano nelle borse e posalo sulla casella sopra con il pulsante in basso, o usa «Aggiungi agli affari» in Vendi e Compra.",
 }

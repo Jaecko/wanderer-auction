@@ -428,4 +428,7 @@ ns.LOCALES.frFR = {
 		MARKET_UP = "En hausse de %d %% sur une semaine.",
 		MARKET_DOWN = "En baisse de %d %% sur une semaine.",
 		SELL_QUEST_NOTE = "%s en demande %d (vous en avez %d).",
+		HELP_DEALS_PAD = "Pour ajouter un objet : prenez-le en main dans vos sacs, revenez ici avec une gâchette, puis bouton du bas sur la case du haut ; ou « Ajouter aux bonnes affaires » dans Vendre et Acheter. Tout rechercher relit chacun. Bouton du bas sur un objet : ce qu'il rapporte à droite, et Tout acheter (le prix final vérifié avant votre accord). Chez un marchand, un bouton au-dessus de sa fenêtre revend ce qui a été acheté ainsi.",
+		DEALS_DROP_PAD = "Ajouter un objet : prenez-le en main dans vos sacs, puis bouton du bas ici.",
+		DEALS_EMPTY_PAD = "Aucun objet suivi. Prenez-en un en main dans vos sacs et posez-le sur la case au-dessus avec le bouton du bas, ou « Ajouter aux bonnes affaires » dans Vendre et Acheter.",
 }

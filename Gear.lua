@@ -803,6 +803,7 @@ local function Build(built)
 	detail.icon = Skin.Icon(inner, 40)
 	detail.icon:SetPoint("TOPLEFT")
 	detail.icon:EnableMouse(true)
+	detail.icon.padTip = true -- (a controller stops on it to read the item)
 	detail.icon:SetScript("OnEnter", function(self)
 		local pick = Shown()
 		if not pick then return end

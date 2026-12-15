@@ -428,4 +428,7 @@ ns.LOCALES.esES = {
 		MARKET_UP = "Sube un %d %% en una semana.",
 		MARKET_DOWN = "Baja un %d %% en una semana.",
 		SELL_QUEST_NOTE = "%s pide %d (tienes %d).",
+		HELP_DEALS_PAD = "Para añadir un objeto: tómalo en la mano en tus bolsas, vuelve aquí con un gatillo y pulsa el botón inferior en la casilla de arriba; o «Añadir a las gangas» en Vender y Comprar. Buscar todos vuelve a mirar cada uno. Botón inferior en un objeto: lo que deja a la derecha, y Comprar todo (el precio final comprobado antes de tu sí). En un mercader, un botón encima de su ventana revende lo comprado así.",
+		DEALS_DROP_PAD = "Añadir un objeto: tómalo en la mano en tus bolsas, luego el botón inferior aquí.",
+		DEALS_EMPTY_PAD = "Ningún objeto vigilado. Toma uno en la mano en tus bolsas y ponlo en la casilla de arriba con el botón inferior, o usa «Añadir a las gangas» en Vender y Comprar.",
 }

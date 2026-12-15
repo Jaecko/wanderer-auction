@@ -392,14 +392,14 @@ function ns.PriceBox(parent, opts)
 end
 
 -- An amount one step up or down (a controller's cross): 1 silver under 1 gold, 10 silver under 10 gold, 1 gold
--- above; never under the floor (nothing by default).
+-- above; never under the floor (nothing by default). times: that many steps at once.
 local SILVER, GOLD = 100, 10000
-function ns.MoneyStep(now, direction, floor)
+function ns.MoneyStep(now, direction, floor, times)
 	now = now or 0
 	-- (going down, the step is the one of the amount just under)
 	local measure = direction > 0 and now or now - 1
 	local size = measure < GOLD and SILVER or measure < 10 * GOLD and 10 * SILVER or GOLD
-	return math.max(floor or 0, now + direction * size)
+	return math.max(floor or 0, now + direction * size * (times or 1))
 end
 
 -- A price box a controller steps, nothing typed: reached by the pad, the cross's left and right step it, said
@@ -408,8 +408,11 @@ end
 function ns.PadSteps(box, title, floor, onStep)
 	box:EnableMouse(true)
 	box.padTip = true
-	box.padAdjust = function(self, delta)
-		local copper = ns.MoneyStep(self:Get(), delta > 0 and 1 or -1, floor and floor() or 0)
+	box.padAdjust = function(self, delta, repeats)
+		-- (held: ten at a time after a moment, a hundred after a longer one, as the kit's money boxes)
+		repeats = repeats or 0
+		local times = repeats >= 25 and 100 or repeats >= 10 and 10 or 1
+		local copper = ns.MoneyStep(self:Get(), delta > 0 and 1 or -1, floor and floor() or 0, times)
 		if copper == self:Get() then return end
 		self:Set(copper)
 		onStep(copper)
@@ -453,6 +456,7 @@ local function Reopen()
 	reopen:SetFrameStrata("HIGH")
 	reopen:SetPoint("TOPLEFT", _G.AuctionHouseFrame, "TOPRIGHT", 6, -4)
 	reopen:Hide()
+	if W.Skin.PadLone then W.Skin.PadLone(reopen) end
 end
 
 -- An item by its key: name, quality, icon, link (the game may send them a moment later: false then).

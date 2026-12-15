@@ -533,7 +533,6 @@ local function Build(page)
 	dropWords:SetPoint("LEFT", plus, "RIGHT", 10, 0)
 	dropWords:SetPoint("RIGHT", drop, "RIGHT", -14, 0)
 	dropWords:SetJustifyH("LEFT")
-	dropWords:SetText(L.DEALS_DROP)
 	local function Take()
 		if ns.CurrentPage() ~= "deals" or InCombatLockdown() then return end
 		local kind, id = GetCursorInfo()
@@ -556,7 +555,14 @@ local function Build(page)
 		},
 	})
 	list:SetPoint("TOPLEFT", drop, "BOTTOMLEFT", 0, -10)
-	list.empty:SetText(L.DEALS_EMPTY)
+	-- (the words for the hand in use, told again at each opening)
+	local function Told()
+		local pad = U.UsingPad and U.UsingPad()
+		dropWords:SetText(pad and L.DEALS_DROP_PAD or L.DEALS_DROP)
+		list.empty:SetText(pad and L.DEALS_EMPTY_PAD or L.DEALS_EMPTY)
+	end
+	Told()
+	drop:HookScript("OnShow", Told)
 	for _, row in ipairs(list.rows) do row:HookScript("OnReceiveDrag", Take) end
 	list:EnableMouse(true)
 	list:HookScript("OnReceiveDrag", Take)
@@ -641,7 +647,7 @@ local function Badge()
 end
 
 ns.AddPage("deals", L.DEALS, Build, Shown, Closed, Badge, "green")
-ns.PageHelp("deals", L.HELP_DEALS, L.HELP_DEALS)
+ns.PageHelp("deals", L.HELP_DEALS, L.HELP_DEALS_PAD)
 
 function ns.RefreshDeals()
 	if chosen and not ns.Deals()[chosen] then chosen = nil end
@@ -753,7 +759,16 @@ ns.AtStart(function()
 	if not MerchantFrame then return end
 	button = Skin.Button(MerchantFrame, L.DEAL_SELL_BACK, SellBack, "main", 200)
 	button:SetHeight(28)
-	button:SetPoint("BOTTOMLEFT", MerchantFrame, "TOPLEFT", 0, 4)
+	button.padOutside = true
+	local function Place()
+		local host = ns.MerchantHost()
+		if not host then return end
+		button:SetParent(host)
+		button:ClearAllPoints()
+		button:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 0, 4)
+	end
+	Place()
+	ns.FollowMerchant(Place)
 	button:Hide()
 	Skin.Tooltip(button, function()
 		local lots, gain = Queue()
