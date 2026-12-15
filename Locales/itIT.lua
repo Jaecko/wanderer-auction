@@ -372,6 +372,7 @@ ns.LOCALES.itIT = {
 		GEAR_CAP = "Fino a",
 		GEAR_CAP_DESC = "Il massimo che vuoi pagare per un pezzo (vuoto: nessun limite). Ogni posizione mostra il guadagno più grande sotto.",
 		GEAR_IN_BAGS = "Già meglio nelle tue borse",
+		GEAR_TWO_HANDS = "Occupata dall'arma a due mani",
 		GEAR_FROM = "Da %s",
 		GEAR_FROM_LEVEL = "Dal livello %d",
 		GEAR_NOTHING_BETTER = "Niente di meglio in vendita",

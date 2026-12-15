@@ -372,6 +372,7 @@ ns.LOCALES.frFR = {
 		GEAR_CAP = "Jusqu'à",
 		GEAR_CAP_DESC = "Le plus que vous voulez payer pour une pièce (vide : pas de plafond). Chaque emplacement montre le plus gros gain en dessous.",
 		GEAR_IN_BAGS = "Déjà mieux dans vos sacs",
+		GEAR_TWO_HANDS = "Prise par l'arme à deux mains",
 		GEAR_FROM = "Dès %s",
 		GEAR_FROM_LEVEL = "Dès le niveau %d",
 		GEAR_NOTHING_BETTER = "Rien de mieux en vente",

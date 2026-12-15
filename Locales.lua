@@ -375,6 +375,7 @@ local LOCALES = {
 		GEAR_CAP = "Up to",
 		GEAR_CAP_DESC = "The most you want to pay for one piece (empty: no ceiling). Each place shows the biggest gain under it.",
 		GEAR_IN_BAGS = "Better already in your bags",
+		GEAR_TWO_HANDS = "Taken by the two-handed weapon",
 		GEAR_FROM = "From %s",
 		GEAR_FROM_LEVEL = "From level %d",
 		GEAR_NOTHING_BETTER = "Nothing better on sale",

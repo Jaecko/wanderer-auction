@@ -91,6 +91,12 @@ local function PriceKey(id)
 	return tonumber(id) or (type(id) == "string" and id:match("^%d+:%-?%d+$") and id) or nil
 end
 
+-- The same for one of the auction house's own item keys: a row of its lists, an auction of yours.
+function ns.VariantKey(key)
+	local id, suffix = U.Clean(key.itemID), U.Clean(key.itemSuffix) or 0
+	return id and suffix ~= 0 and id .. ":" .. suffix or id
+end
+
 -- The lowest price seen for an item, each (copper), now. followed: an item of yours looked up to sell, its
 -- day's cheapest kept with its days (the history); a price only passing by (a search) keeps none.
 function ns.Remember(id, price, followed)

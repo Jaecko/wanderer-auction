@@ -47,10 +47,11 @@ local function Each(entry)
 	return math.floor(entry.buyout / math.max(1, entry.quantity or 1))
 end
 
--- The lowest price of the last hour, else nil: older, it may have changed, nothing is judged on it.
+-- The lowest price of the last hour, else nil: older, it may have changed, nothing is judged on it. An item with a
+-- suffix: its own variant's only ("of the Owl" says nothing of "of the Bear").
 local FRESH = 3600
 local function Fresh(entry)
-	local price, age = ns.Price(entry.id)
+	local price, age = ns.Price(type(entry.key) == "table" and ns.VariantKey(entry.key) or entry.id)
 	if price and age <= FRESH then return price end
 	return nil
 end
@@ -452,17 +453,22 @@ local function LookUp()
 	Draw()
 end
 
+ns.FollowLook = LookUp -- (tests)
+
 local function ReadLooked()
 	looking = false
-	-- (one row per variant: the cheapest of an item remembered)
+	-- (one row per variant: its own price, and the cheapest of them for the item)
 	local low = {}
 	local found = Safe(AH.GetBrowseResults)
 	for _, result in ipairs(type(found) == "table" and found or {}) do
 		local id = type(result.itemKey) == "table" and Clean(result.itemKey.itemID)
 		local price = Clean(result.minPrice)
-		if id and price and price > 0 then low[id] = math.min(low[id] or price, price) end
+		if id and price and price > 0 then
+			local variant = ns.VariantKey(result.itemKey)
+			low[id], low[variant] = math.min(low[id] or price, price), math.min(low[variant] or price, price)
+		end
 	end
-	for id, price in pairs(low) do ns.Remember(id, price) end
+	for key, price in pairs(low) do ns.Remember(key, price) end
 	Gather()
 end
 

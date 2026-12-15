@@ -63,15 +63,23 @@ local overSaid = {} -- merchants told this session that the list costs more than
 -- Each arrival counted (a wait for the junk belongs to its own visit), and the purchases under way: never two
 -- rounds at once (a merchant closed and opened again: the lacking ones are not bought twice).
 local visit, buyingAll = 0, false
+-- The items whose "+N" was clicked, their purchase on its way: their links put away until the bags have counted it (a
+-- second click, or the purchase on arrival, would buy them again).
+local asked = {}
+local BAGS_COUNT = 1 -- seconds the bags are given to count the last purchase
 local function BuyAll()
 	if not (open and ns.On() and ns.AutoBuy()) or buyingAll then return end
 	local list, lots, total = ns.Shopping(), {}, 0
+	local planned = {} -- (an item he lists twice: what the first place already brings)
 	for index = 1, Clean(Safe(GetMerchantNumItems)) or 0 do
 		local id = Clean(Safe(GetMerchantItemID, index))
-		local lack = id and list[id] and math.min(ns.Lacking(id), U.MerchantMost(index)) or 0
+		local lack = id and list[id] and math.min(ns.Lacking(id) - (planned[id] or 0), U.MerchantMost(index)) or 0
 		local cost = lack > 0 and Cost(index, lack)
 		if cost then
 			lots[#lots + 1] = { index = index, id = id, count = lack }
+			-- (bought by whole lots)
+			local _, lot = U.MerchantOffer(index)
+			planned[id] = (planned[id] or 0) + math.ceil(lack / lot) * lot
 			total = total + cost
 		end
 	end
@@ -89,29 +97,45 @@ local function BuyAll()
 	-- (one after the other, each once the last one is asked: Wanderer's purchases; said once all are asked,
 	-- the merchant still there: none was cut short)
 	buyingAll = true
+	ns.RefreshMerchant()
 	U.BuyQueue(lots, function()
-		-- (a moment more: the bags count the last purchase)
-		C_Timer.After(1, function() buyingAll = false end)
+		C_Timer.After(BAGS_COUNT, function()
+			buyingAll = false
+			ns.RefreshMerchant()
+		end)
 		if open then W.Print(L.AUTOBUY_DONE:format(table.concat(said, ", "), U.Coins(total))) end
 	end)
 end
 
--- (the junk being sold first, or the last visit's purchases still under way: waited for, a little at a time)
+-- (the junk being sold first, or purchases still under way, the last visit's or a link's: waited for, a little at a
+-- time)
 local function WhenSold(tries, mine)
 	if not open or mine ~= visit then return end
-	if (buyingAll or W.IsSellingJunk and W.IsSellingJunk()) and tries < 60 then
+	if (buyingAll or next(asked) or W.IsSellingJunk and W.IsSellingJunk()) and tries < 60 then
 		return C_Timer.After(0.5, function() WhenSold(tries + 1, mine) end)
 	end
 	BuyAll()
+end
+
+-- A link clicked: what the list lacks bought, once.
+local function BuyLacking(link)
+	local index, lack, id = link.index, link.lack or 0, link.id
+	if not (ns.On() and index and lack > 0) or buyingAll or asked[id] then return end
+	asked[id] = true
+	ns.RefreshMerchant()
+	U.BuyFromMerchant(index, lack, id, function()
+		C_Timer.After(BAGS_COUNT, function()
+			asked[id] = nil
+			ns.RefreshMerchant()
+		end)
+	end)
 end
 
 local function Link(square)
 	if links[square] then return links[square] end
 	local frame = _G["MerchantItem" .. square]
 	if not frame then return nil end
-	local link = Skin.SmallButton(frame, "", function(self)
-		if ns.On() and self.index and self.lack and self.lack > 0 then U.BuyFromMerchant(self.index, self.lack, self.id) end
-	end)
+	local link = Skin.SmallButton(frame, "", BuyLacking)
 	link:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
 	link:SetFrameLevel(frame:GetFrameLevel() + 5)
 	Skin.Tooltip(link, function()
@@ -132,7 +156,7 @@ function ns.RefreshMerchant()
 	for square = 1, perPage do
 		local index = (page - 1) * perPage + square
 		local id = buying and Clean(Safe(GetMerchantItemID, index))
-		local lack = id and list[id] and math.min(ns.Lacking(id), U.MerchantMost(index)) or 0
+		local lack = id and list[id] and not (buyingAll or asked[id]) and math.min(ns.Lacking(id), U.MerchantMost(index)) or 0
 		local link = (lack > 0 or links[square]) and Link(square)
 		if link then
 			local buyable = lack > 0 and Cost(index, lack) ~= nil

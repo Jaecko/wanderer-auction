@@ -372,6 +372,7 @@ ns.LOCALES.ptBR = {
 		GEAR_CAP = "Até",
 		GEAR_CAP_DESC = "O máximo que você quer pagar por uma peça (vazio: sem limite). Cada espaço mostra o maior ganho abaixo disso.",
 		GEAR_IN_BAGS = "Já tem melhor nas suas bolsas",
+		GEAR_TWO_HANDS = "Ocupada pela arma de duas mãos",
 		GEAR_FROM = "A partir de %s",
 		GEAR_FROM_LEVEL = "A partir do nível %d",
 		GEAR_NOTHING_BETTER = "Nada melhor à venda",

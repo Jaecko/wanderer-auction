@@ -372,6 +372,7 @@ ns.LOCALES.koKR = {
 		GEAR_CAP = "최대",
 		GEAR_CAP_DESC = "한 장비에 낼 최대 금액(비우면 제한 없음). 각 부위는 그 이하에서 가장 큰 향상을 보여줍니다.",
 		GEAR_IN_BAGS = "가방에 이미 더 좋은 것이 있음",
+		GEAR_TWO_HANDS = "양손 무기가 차지함",
 		GEAR_FROM = "%s부터",
 		GEAR_FROM_LEVEL = "%d레벨부터",
 		GEAR_NOTHING_BETTER = "더 좋은 판매품 없음",

@@ -7,7 +7,8 @@ local L = ns.L
 -- judgment, the one of its tooltips and of the bags' arrows: your choice of play (a branch of your talents, a feral
 -- druid's bear or cat, a Pawn scale). Each place of the sheet shows one piece: the biggest gain you can buy now
 -- (under your price ceiling, the gold you carry if you want it so), its gain on its icon, its price. A place
--- without one says why: nothing better on sale, from what price, from what level, or better already in your bags.
+-- without one says why: nothing better on sale, from what price, from what level, better already in your bags, or the
+-- hand a two-handed weapon takes.
 -- A place chosen: its piece on the right (what it replaces, what it costs in the end) and the other choices
 -- there; your character wears it on the model while the pointer is over it. A purchase looks at the piece's
 -- auctions first: the price checked, asked, then bought (the game wants your click).
@@ -26,6 +27,7 @@ local CARD_W, CARD_H, CARD_GAP = 196, 42, 6 -- a place of the sheet
 local DOLL_W = 640 -- the sheet's width (two columns, the model between them)
 local OTHERS_MOST = 6 -- other choices listed for a place (more of them: a page of them, the last line to the next page)
 local VALUE_FLOOR = 0.5 -- the best value: only among pieces bringing at least this share of the biggest gain
+local LEAST_GAIN = 0.5 -- percent: under it, as good as what you wear (Wanderer's own threshold)
 
 local PLACE = { INVTYPE_ROBE = "INVTYPE_CHEST", INVTYPE_RANGEDRIGHT = "INVTYPE_RANGED" }
 
@@ -52,8 +54,8 @@ local PLACES = {}
 for _, column in ipairs({ LEFT, RIGHT, BOTTOM }) do
 	for _, place in ipairs(column) do PLACES[#PLACES + 1] = place end
 end
--- (a place taken by another of the same kind: the second ring, the second trinket, the other hand)
-local TWIN = { finger2 = "finger1", trinket2 = "trinket1", off = "main" }
+-- (two places for the same kind: the weaker of the two pieces worn there is the one replaced first)
+local PAIR = { finger2 = "finger1", trinket2 = "trinket1" }
 
 -- Kept for this character: the filters.
 local function Prefs()
@@ -118,10 +120,12 @@ end
 local KEPT_FOR = 24 * 3600
 local function Save()
 	local list = {}
-	-- (only what is better for you as you play now: a few hundred lines, not the whole auction house; weighed
-	-- again for another way of play, the pieces still in memory count too)
-	for _, piece in ipairs(ns.GearJudged and ns.GearJudged() or {}) do
-		list[#list + 1] = piece.link .. "	" .. piece.id .. "	" .. piece.buyout .. "	" .. piece.offers
+	-- (only what is better for you, or was for another way of play tried since the look: a few hundred lines, not the
+	-- whole auction house; and what the game has not told yet, to be weighed once it has)
+	for _, piece in pairs(scan.byLink) do
+		if piece.better or piece.unknown then
+			list[#list + 1] = piece.link .. "	" .. piece.id .. "	" .. piece.buyout .. "	" .. piece.offers
+		end
 	end
 	ns.Mine().gearScan = { at = scan.at, partial = scan.partial, list = list }
 end
@@ -136,7 +140,9 @@ local function Restore()
 	scan.byLink = {}
 	for _, line in ipairs(kept.list) do
 		local link, id, buyout, offers = tostring(line):match("^(.-)	(%d+)	(%d+)	(%d+)$")
-		if link then scan.byLink[link] = { link = link, id = tonumber(id), buyout = tonumber(buyout), offers = tonumber(offers) } end
+		if link then
+			scan.byLink[link] = { link = link, id = tonumber(id), buyout = tonumber(buyout), offers = tonumber(offers), better = true }
+		end
 	end
 	scan.at, scan.partial, scan.state = kept.at, kept.partial, "done"
 end
@@ -232,40 +238,60 @@ ns.Listen("REPLICATE_ITEM_LIST_UPDATE", Answered)
 -- Weighed --------------------------------------------------------------------------------------------------------
 
 local judged = {} -- each piece better than what you wear: { link, id, kind, gain, buyout, net, level, ... }
-local inBags = {} -- kind -> the biggest gain a piece of your bags brings there
+local inBags = {} -- the same for the pieces of your bags
+local unknowns = 0 -- how many the game has not told enough of yet
 
 local function ItemFacts(link)
 	local info = { Safe(C_Item and C_Item.GetItemInfo or GetItemInfo, link) }
 	return Clean(info[1]), Clean(info[3]), Clean(info[5]), Clean(info[10]), Clean(info[11])
 end
 
+-- A piece weighed: what it brings, or nil when it is no better; true then when the game has not told enough of it yet
+-- (Wanderer asks it, and says when it knows: weighed again).
+local BETTER = { better = true, new = true, useful = true }
+local function Weigh(link, id)
+	if not (W.UpgradeVerdict and W.UpgradeGain) then return nil end
+	local state = W.UpgradeVerdict(link)
+	local gain = BETTER[state] and W.UpgradeGain(link)
+	if not gain then return nil, state == "unknown" end
+	local name, quality, level, icon, sell = ItemFacts(link)
+	return { link = link, id = id, kind = GearKind(link) or GearKind(id), gain = gain, level = level or 1, name = name or "?",
+		quality = quality or 1, icon = icon, sell = sell or 0, score = W.UpgradeScore and W.UpgradeScore(link) or 0 }
+end
+
 function Judge()
-	judged = {}
+	judged, unknowns = {}, 0
 	for _, piece in pairs(scan.byLink) do
-		local gain = W.UpgradeGain and W.UpgradeGain(piece.link)
-		if gain and gain > 0 then
-			local name, quality, level, icon, sell = ItemFacts(piece.link)
-			judged[#judged + 1] = { link = piece.link, id = piece.id, kind = GearKind(piece.link) or GearKind(piece.id), gain = gain,
-				buyout = piece.buyout, net = math.max(0, piece.buyout - (sell or 0)), level = level or 1, offers = piece.offers,
-				name = name or "?", quality = quality or 1, icon = icon,
-				score = W.UpgradeScore and W.UpgradeScore(piece.link) or 0 }
+		local found, unknown = Weigh(piece.link, piece.id)
+		piece.unknown = unknown
+		if unknown then unknowns = unknowns + 1 end
+		if found then
+			piece.better = true
+			found.buyout, found.offers, found.net = piece.buyout, piece.offers, math.max(0, piece.buyout - found.sell)
+			judged[#judged + 1] = found
 		end
 	end
-	if scan.at and ns.GearSave then ns.GearSave() end
+	if scan.at then Save() end
 	-- What your bags already hold, worth as much (never suggested to buy what you own better).
 	inBags = {}
-	if U.EachBagItem and W.UpgradeGain then
+	if U.EachBagItem then
 		U.EachBagItem(function(_, _, info)
 			local link = Clean(info.hyperlink)
-			local kind = link and GearKind(link)
-			local gain = kind and W.UpgradeGain(link)
-			if gain and gain > (inBags[kind] or 0) then inBags[kind] = gain end
+			inBags[#inBags + 1] = link and GearKind(link) and Weigh(link, Clean(info.itemID)) or nil
 		end)
 	end
 	if Draw then Draw() end
 end
 ns.GearJudge = function() Judge() return judged end -- (tests)
 ns.GearJudged = function() return judged end
+
+local function Worn(place) return Clean(Safe(GetInventoryItemLink, "player", place.slot)) end
+
+-- A piece better than another for the same place: more gain; on a place left empty, where all are "new", more worth.
+local function Beats(piece, other)
+	if piece.gain ~= other.gain then return piece.gain > other.gain end
+	return piece.gain >= 100 and piece.score > other.score
+end
 
 local function Goes(kind, place, prefs, dual)
 	local fits = false
@@ -280,7 +306,8 @@ local function Goes(kind, place, prefs, dual)
 end
 
 -- Each place of the sheet: its piece, or why none ({ place, pick, state, note, others }).
--- state: "pick", "bags" (better in your bags), "budget" (from a price), "level" (from a level), "none".
+-- state: "pick", "bags" (better in your bags), "budget" (from a price), "level" (from a level), "hands" (the two-handed
+-- weapon takes it), "none".
 local overrides = {} -- place key -> a link chosen among its other choices
 local function Picks()
 	local prefs = Prefs()
@@ -290,11 +317,55 @@ local function Picks()
 	if prefs.cap > 0 then most = math.min(most, prefs.cap) end
 	local level = Clean(Safe(UnitLevel, "player")) or 60
 	local dual = Clean(Safe(_G.CanDualWield)) and true or false
+	-- What is worn at each place, weighed, and all of it.
+	local worn, whole, order = {}, 0, {}
+	for index, place in ipairs(PLACES) do
+		local link = Worn(place)
+		worn[place.key] = link and { kind = GearKind(link), score = W.UpgradeScore and W.UpgradeScore(link) or 0 } or nil
+		whole = whole + (link and worn[place.key].score or 0)
+		order[index] = place
+	end
+	-- The two rings, the two trinkets: the place of the weaker one first (an empty one above all). Its first choice
+	-- takes it: the other place is then weighed against what stays worn there, never against the weaker one again.
+	local before = { off = "main" } -- place -> the one served before it
+	for index = 2, #order do
+		local one, two = order[index - 1], order[index]
+		if PAIR[two.key] == one.key then
+			if (worn[two.key] and worn[two.key].score or -1) < (worn[one.key] and worn[one.key].score or -1) then
+				order[index - 1], order[index] = two, one
+			end
+			before[order[index].key] = order[index - 1].key
+		end
+	end
+	-- What a piece brings at this very place (Wanderer's own gain is against the weaker of the two places it may go).
+	local hands = dual and worn.main ~= nil and worn.main.kind ~= "INVTYPE_2HWEAPON"
+	local function At(piece, place)
+		local there, weapon = worn[place.key], piece.kind == "INVTYPE_WEAPON"
+		local own = (before[place.key] and place.key ~= "off") or (weapon and hands and (place.key == "main"
+			or (there and (there.kind == "INVTYPE_WEAPON" or there.kind == "INVTYPE_WEAPONOFFHAND"))))
+		if not (own and there and whole > 0 and W.UpgradeScore) then return piece end
+		local gain = math.floor((piece.score - there.score) / whole * 1000 + 0.5) / 10
+		if gain < LEAST_GAIN then return nil end
+		local here = {}
+		for key, value in pairs(piece) do here[key] = value end
+		here.gain = gain
+		return here
+	end
 	local result, taken = {}, {}
-	for _, place in ipairs(PLACES) do
+	for _, place in ipairs(order) do
+		local twin = before[place.key] and taken[before[place.key]]
 		local list = {}
+		-- The best your bags hold for it (that you can wear already, not the one meant for the twin place).
+		local bag
+		for _, piece in ipairs(inBags) do
+			local here = piece.level <= level and not (twin and twin.link == piece.link) and Goes(piece.kind, place, prefs, dual)
+				and At(piece, place)
+			if here and (not bag or Beats(here, bag)) then bag = here end
+		end
+		-- (only what beats them is offered)
 		for _, piece in ipairs(judged) do
-			if Goes(piece.kind, place, prefs, dual) then list[#list + 1] = piece end
+			local here = Goes(piece.kind, place, prefs, dual) and At(piece, place)
+			if here and (not bag or Beats(here, bag)) then list[#list + 1] = here end
 		end
 		-- (the biggest gain; between two of the same gain, a place left empty above all, the piece worth more on its
 		-- own, then the cheaper; at last a fixed order: the same choice each time the page is shown)
@@ -304,7 +375,6 @@ local function Picks()
 			if a.buyout ~= b.buyout then return a.buyout < b.buyout end
 			return a.link < b.link
 		end)
-		local twin = TWIN[place.key] and taken[TWIN[place.key]]
 		local buyable, over, later = {}, nil, nil
 		for _, piece in ipairs(list) do
 			-- (the twin place's piece is not offered twice: another ring, another hand)
@@ -335,11 +405,14 @@ local function Picks()
 		end
 		entry.value = prefs.mode == "value" and pick or nil
 		for _, piece in ipairs(buyable) do if piece.link == chosen then pick = piece end end
-		if pick and (inBags[pick.kind] or 0) >= pick.gain then
-			entry.state, entry.note = "bags", L.GEAR_IN_BAGS
+		if place.key == "off" and twin and twin.kind == "INVTYPE_2HWEAPON" then
+			entry.state, entry.note, entry.others, entry.value = "hands", L.GEAR_TWO_HANDS, {}, nil
 		elseif pick then
 			entry.state, entry.pick = "pick", pick
 			taken[place.key] = pick
+		elseif bag then
+			entry.state, entry.note = "bags", L.GEAR_IN_BAGS
+			taken[place.key] = bag
 		elseif over then
 			entry.state, entry.note, entry.hint = "budget", L.GEAR_FROM:format(U.Coins(over.buyout)), over
 		elseif later then
@@ -383,7 +456,7 @@ ns.GearBuy = Buy -- (tests)
 
 local function Forget(piece)
 	for index, each in ipairs(judged) do
-		if each == piece then table.remove(judged, index) break end
+		if each.link == piece.link then table.remove(judged, index) break end
 	end
 	scan.byLink[piece.link] = nil
 end
@@ -396,6 +469,7 @@ ns.Listen("ITEM_PURCHASED", function(itemID)
 	bidding = nil
 	Skin.Play("confirm")
 	Forget(piece)
+	if scan.at then Save() end
 	if Draw then Draw() end
 end)
 
@@ -429,8 +503,6 @@ local function Status()
 	if wait > 0 then return L.GEAR_WAIT:format(math.ceil(wait / 60)) end
 	return L.GEAR_READY
 end
-
-local function Worn(place) return Clean(Safe(GetInventoryItemLink, "player", place.slot)) end
 
 -- Your character on the model: as you are, or wearing a piece while the pointer is over it. The character is
 -- loaded once (as the page shows); a piece is only put on and taken off, never the whole model again (it would
@@ -839,13 +911,18 @@ end
 ns.AddPage("gear", L.GEAR, Build, OnShow, Closed, Badge, "green")
 ns.PageHelp("gear", L.HELP_GEAR, L.HELP_GEAR)
 
--- Other gear worn, your level, your bags: weighed again.
+-- Other gear worn, your level, your bags, what you play, an item the game had not told yet: weighed again (the page not
+-- shown: as it opens).
 ns.AtStart(function()
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "BAG_UPDATE_DELAYED" }) do
 		pcall(events.RegisterEvent, events, event)
 	end
-	local later = U.Debounce and U.Debounce(0.5, function() if scan.at then Judge() end end) or function() end
+	local function Again() if scan.at and Visible() then Judge() end end
+	local later = U.Debounce and U.Debounce(0.5, Again) or function() end
+	-- (the items the game tells come by hundreds after a look: all weighed again every two seconds at most)
+	local slowly = U.Debounce and U.Debounce(2, Again) or later
+	if W.OnComparisonChanged then W.OnComparisonChanged(function() if unknowns > 0 then slowly() else later() end end) end
 	events:SetScript("OnEvent", function() later() end)
 end)
 
@@ -858,17 +935,17 @@ function ns.GearBuyButton() return detail.buy end
 -- /wauction gear: where the pieces of the last look went (read, kept, waiting for the game, weighed better,
 -- shown), for a problem seen in game.
 function ns.GearReport()
-	local kept, better, sample = 0, 0, nil
-	for link in pairs(scan.byLink) do
-		kept = kept + 1
+	local kept, better, unknown, sample = 0, 0, 0, nil
+	for link, piece in pairs(scan.byLink) do
+		kept, unknown = kept + 1, unknown + (piece.unknown and 1 or 0)
 		local gain = W.UpgradeGain and W.UpgradeGain(link)
 		if gain then better = better + 1 elseif not sample then sample = link end
 	end
 	local shown = 0
 	for _, entry in pairs(picks) do if entry.pick then shown = shown + 1 end end
 	local prefs = Prefs()
-	W.Print(("gear: state %s, read %d/%d, waiting %d, kept %d, better %d, judged %d, shown %d"):format(tostring(scan.state),
-		scan.read or 0, scan.total or 0, #scan.pending, kept, better, #judged, shown))
+	W.Print(("gear: state %s, read %d/%d, waiting %d, kept %d, better %d, unknown %d, judged %d, shown %d"):format(tostring(scan.state),
+		scan.read or 0, scan.total or 0, #scan.pending, kept, better, unknown, #judged, shown))
 	W.Print(("gear: afford %s, cap %d, weapons %s, money %d, compare %s, choice %s"):format(tostring(prefs.afford), prefs.cap,
 		prefs.weapons, Clean(Safe(GetMoney)) or 0, tostring(W.UpgradeGain ~= nil), tostring(W.PlayChoice and W.PlayChoice())))
 	local saved = ns.Mine().gearScan

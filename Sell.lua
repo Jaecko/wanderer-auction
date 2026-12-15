@@ -129,11 +129,13 @@ end
 -- Prices --------------------------------------------------------------------------------------------------------
 
 -- Copper kept: a price chosen or matched stays exactly as it is (1s 35c is 1s 35c). Should the auction house
--- refuse a copper price, prices go to the whole silver for the rest of the session (said once).
+-- refuse the same copper price twice in a row, prices go to the whole silver for the rest of the session (said once):
+-- one refusal alone may be about anything (the gold for the deposit, the item itself...).
 local copperRefused = false
+local lastRefused -- the last sale refused with copper in its price
 local function WholeSilver() return copperRefused end
 ns.WholeSilver = WholeSilver
-function ns.SellCopperRefused(refused) copperRefused = refused and true or false end
+function ns.SellCopperRefused(refused) copperRefused, lastRefused = refused and true or false, nil end
 local function Step() return SILVER end
 -- A price found by Wanderer (between two, remembered, the merchant's line): a round one, in whole silver, down
 -- (up when said), a silver at least.
@@ -180,7 +182,9 @@ local function UnderMerchant(entry, price) return price > 0 and price < Merchant
 
 -- The price an item was last known at (the market's days, else the last seen, else Auctionator's through Bags).
 local function Known(entry)
-	local price = ns.Market(entry.id) or ns.Price(entry.id) or Mark("AuctionPrice", entry.link)
+	-- (an item with a suffix: its own price first)
+	local key = ns.ItemKey and ns.ItemKey(entry.link) or entry.id
+	local price = ns.Market(key) or ns.Price(key) or ns.Market(entry.id) or ns.Price(entry.id) or Mark("AuctionPrice", entry.link)
 	return type(price) == "number" and price > 0 and price or nil
 end
 
@@ -1141,7 +1145,7 @@ ns.Listen("ITEM_SEARCH_RESULTS_UPDATED", function(key)
 end)
 ns.Listen("AUCTION_HOUSE_AUCTION_CREATED", function()
 	local sale = posting
-	posting = nil
+	posting, lastRefused = nil, nil
 	if sale then
 		local said = L.POSTED:format(sale.name or "", sale.quantity, U.Coins(sale.unit))
 		W.Print(said)
@@ -1159,11 +1163,16 @@ local function Refused(words, price)
 	if not sale then return end
 	posting = nil
 	local said = L.SELL_REFUSED:format(sale.name or "", words or "")
-	-- A price with copper refused: whole silver from now on, the price shown rounded, posted again by you.
+	-- The same price with copper refused again: whole silver from now on, the price shown rounded, posted again by you.
 	if price and not copperRefused and (sale.unit % SILVER ~= 0 or (sale.bid and sale.bid % SILVER ~= 0)) then
-		copperRefused = true
-		if detail.price then detail.price = Keep(detail.price) end
-		said = L.SELL_COPPER_REFUSED:format(U.Coins(detail.price or 0))
+		if lastRefused and lastRefused.id == sale.id and lastRefused.unit == sale.unit then
+			copperRefused = true
+			if detail.price then detail.price = Keep(detail.price) end
+			said = L.SELL_COPPER_REFUSED:format(U.Coins(detail.price or 0))
+		end
+		lastRefused = sale
+	elseif price then
+		lastRefused = nil
 	end
 	W.Print(said)
 	detail.last = { said, "bad" }

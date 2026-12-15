@@ -32,6 +32,18 @@ local function EmptySlot(id)
 	end
 end
 
+-- Where it goes in your bags, and how many more fit there: a stack of it already started first, else an empty slot.
+local function Room(id)
+	local most, bag, slot, room = U.ItemMaxStack(id) or 1, nil, nil, nil
+	U.EachBagItem(function(itsBag, itsSlot, info)
+		local left = most - (Clean(info.stackCount) or 1)
+		if not bag and left > 0 and Clean(info.itemID) == id then bag, slot, room = itsBag, itsSlot, left end
+	end)
+	if bag then return bag, slot, room end
+	bag, slot = EmptySlot(id)
+	return bag, slot, math.huge
+end
+
 -- The next move: an item the list lacks, found in the bank, brought to the bags. true: one was made (or one
 -- waits for the game), false: nothing more to do, "full": no room.
 local function Move()
@@ -50,10 +62,10 @@ local function Move()
 			local lack = id and list[id] and ns.Lacking(id) or 0
 			if lack > 0 then
 				if Clean(info.isLocked) then return true end
-				local toBag, toSlot = EmptySlot(id)
+				local toBag, toSlot, room = Room(id)
 				if not toBag then return "full" end
 				local count = Clean(info.stackCount) or 1
-				local moved = math.min(count, lack)
+				local moved = math.min(count, lack, room)
 				if moved < count then
 					Safe(container.SplitContainerItem, bag, slot, moved)
 				else

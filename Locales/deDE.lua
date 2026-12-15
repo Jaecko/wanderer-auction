@@ -372,6 +372,7 @@ ns.LOCALES.deDE = {
 		GEAR_CAP = "Bis",
 		GEAR_CAP_DESC = "Das meiste, was du für ein Teil zahlen willst (leer: keine Grenze). Jeder Platz zeigt den größten Gewinn darunter.",
 		GEAR_IN_BAGS = "Schon besser in deinen Taschen",
+		GEAR_TWO_HANDS = "Von der Zweihandwaffe belegt",
 		GEAR_FROM = "Ab %s",
 		GEAR_FROM_LEVEL = "Ab Stufe %d",
 		GEAR_NOTHING_BETTER = "Nichts Besseres im Angebot",

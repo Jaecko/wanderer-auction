@@ -372,6 +372,7 @@ ns.LOCALES.zhCN = {
 		GEAR_CAP = "最多",
 		GEAR_CAP_DESC = "你愿为一件装备支付的上限（留空：不限）。每个部位显示此价格内最大的提升。",
 		GEAR_IN_BAGS = "背包里已有更好的",
+		GEAR_TWO_HANDS = "已被双手武器占用",
 		GEAR_FROM = "%s 起",
 		GEAR_FROM_LEVEL = "%d 级起",
 		GEAR_NOTHING_BETTER = "没有更好的在售",

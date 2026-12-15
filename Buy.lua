@@ -182,6 +182,8 @@ local function Query(text)
 		end
 		if not qualities[1] then
 			for _, quality in ipairs(QUALITIES) do qualities[#qualities + 1] = FilterValue(quality[1]) end
+			-- (those without a button of their own: asked too, or they would never be found)
+			for _, name in ipairs({ "LegendaryQuality", "ArtifactQuality" }) do qualities[#qualities + 1] = FilterValue(name) end
 		end
 		for _, value in ipairs(qualities) do filters[#filters + 1] = value end
 		local usable = FilterValue("UsableOnly")
@@ -305,12 +307,15 @@ local function ReadResults()
 				name = "", quality = 1, favorite = Clean(Safe(AH.IsFavoriteItem, key)) and true or false,
 				level = Clean(key.itemLevel) }
 			if #results < 40 then ns.Describe(entry) end
-			-- (one row per variant of an item: the cheapest of them remembered, below)
-			if entry.minPrice and entry.minPrice > 0 then cheapest[id] = math.min(cheapest[id] or entry.minPrice, entry.minPrice) end
+			-- (one row per variant of an item: its own price, and the cheapest of them for the item, remembered below)
+			if entry.minPrice and entry.minPrice > 0 then
+				local variant = ns.VariantKey(key)
+				cheapest[id], cheapest[variant] = math.min(cheapest[id] or entry.minPrice, entry.minPrice), math.min(cheapest[variant] or entry.minPrice, entry.minPrice)
+			end
 			results[#results + 1] = entry
 		end
 	end
-	for id, price in pairs(cheapest) do ns.Remember(id, price) end
+	for each, price in pairs(cheapest) do ns.Remember(each, price) end
 	Skin.Waiting(list.empty)
 	list.empty:SetText(L.SEARCH_NONE)
 	list.empty:SetShown(not results[1])

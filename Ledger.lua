@@ -203,12 +203,26 @@ function ns.Posted(link, name, quantity, deposit, have, duration)
 	if type(name) == "string" and name ~= "" then Book().names[name] = key end
 end
 
-function ns.Sold(link, quantity, earned)
+-- arrived: when the letter came (an hour after the sale at most). The lot it is about: one for sale then, the one that
+-- ends first. A canceled one (its own letter comes), one posted since, one that had ended unsold before: last.
+local LETTER = 3900 -- seconds (an hour, and a little more)
+function ns.Sold(link, quantity, earned, arrived)
 	local key = Key(link) or link
 	local item = Item(key, true)
 	item.sold = item.sold + quantity
 	item.earned = item.earned + earned
-	Take(Hands(item, true).out, quantity)
+	arrived = arrived or time()
+	local function Rank(batch)
+		local other = (batch.at or 0) > arrived or (batch.ends and batch.ends < arrived - LETTER)
+		return (batch.canceled and 2e11 or other and 1e11 or 0) + (batch.ends or batch.at or 0)
+	end
+	local out = Hands(item, true).out
+	table.sort(out, function(a, b)
+		local x, y = Rank(a), Rank(b)
+		if x == y then return (a.at or 0) < (b.at or 0) end
+		return x < y
+	end)
+	Take(out, quantity)
 end
 
 -- What the item really fetched, net, by unit (earned over sold): nil when none was sold. For Wanderer Adventures' book.
@@ -518,7 +532,7 @@ function ns.ReadSalesMail()
 					list[#list + 1] = ends
 					found = #list
 					if kind == "sold" then
-						ns.Sold(id, quantity, earned)
+						ns.Sold(id, quantity, earned, math.min(now, ends - KEPT_MAIL))
 					else
 						local link = Clean(Safe(rawget(_G, "GetInboxItemLink"), index, 1))
 						ns.CameBack(Key(link) == id and link or id, quantity, math.min(now, ends - KEPT_MAIL), earned)
