@@ -629,7 +629,7 @@ ns.public = {
 	end,
 }
 
--- Over an item, its price at the auction house (only without Auctionator: it says it already).
+-- Over an item, its price at the auction house (an option).
 function ns.InitTooltip()
 	U.OnItemTooltip(function(tooltip, id)
 		-- (the addon switched off: nothing of it over items either)
@@ -653,7 +653,7 @@ function ns.InitTooltip()
 		-- (the price first: most items have none, nothing more asked then)
 		local price, age = ns.Price(id)
 		local settings = price and ns.Settings()
-		if settings and settings.tooltip and type(Auctionator) ~= "table" then
+		if settings and settings.tooltip then
 			local blue = W.Skin.COLORS.blue
 			tooltip:AddLine(L.TOOLTIP_LINE:format(U.Coins(price), ns.Age(age)), blue[1], blue[2], blue[3])
 			added = true

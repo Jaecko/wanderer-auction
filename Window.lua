@@ -57,13 +57,13 @@ function ns.On()
 	return settings and settings.enabled and true or false
 end
 
--- Wanderer's window in place of the game's. Auctionator or TradeSkillMaster there (they work in the game's
--- window): off, until you choose; your choice then kept whatever is loaded.
-local function Yielded() return W.Yields and W.Yields("auctionWindow") ~= nil or false end
+-- Wanderer's window in place of the game's (an option).
 function ns.Replace()
 	local settings = ns.Settings()
 	if not settings then return false end
-	if not settings.replaceChosen then settings.replace = not Yielded() end
+	-- (before 1.3.32 it was off with Auctionator or TradeSkillMaster until you chose: not your choice, on again once)
+	if settings.replaceChosen == false then settings.replace = true end
+	settings.replaceChosen = nil
 	return settings.replace and true or false
 end
 
@@ -71,7 +71,7 @@ end
 local function Choose(replace)
 	local settings = ns.Settings()
 	if not settings then return end
-	settings.replace, settings.replaceChosen = replace and true or false, true
+	settings.replace = replace and true or false
 end
 
 -- A page: its name, its tab's label, how it is built (once), what it does when shown and closed, and a
@@ -569,7 +569,7 @@ function ns.Init()
 		title = L.TITLE,
 		news = L.NEWS_LINES,
 		-- (autoBuy, buyCap: each character's now, kept with its list; read once as its start)
-		defaults = { enabled = true, replace = true, replaceChosen = false, duration = "2", tooltip = true,
+		defaults = { enabled = true, replace = true, duration = "2", tooltip = true,
 			autoBuy = false, buyCap = 5, toMerchant = true },
 		-- Wanderer's menu: the shopping list, anywhere.
 		launcher = { label = L.SHOPPING, open = function() ns.ToggleList() end },
@@ -585,11 +585,8 @@ function ns.Init()
 		options = function(o)
 			local enabled = o.Checkbox("auction", "enabled", L.ENABLE, L.ENABLE_DESC)
 			local on = o.IsOn("auction", "enabled")
-			-- (its default follows Auctionator and TradeSkillMaster until you choose: see ns.Replace)
 			ns.Replace()
-			o.Under(o.Checkbox("auction", "replace", L.REPLACE, L.REPLACE_DESC, function()
-				if ns.Settings() then ns.Settings().replaceChosen = true end
-			end), enabled, on)
+			o.Under(o.Checkbox("auction", "replace", L.REPLACE, L.REPLACE_DESC), enabled, on)
 			o.Under(o.Dropdown("AUCTION_DURATION", L.DURATION_DEFAULT, L.DURATION_DESC, "2",
 				{ { "1", ns.DurationName(1) }, { "2", ns.DurationName(2) }, { "3", ns.DurationName(3) } },
 				function() return ns.Settings() and ns.Settings().duration or "2" end,
