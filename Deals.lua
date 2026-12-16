@@ -19,7 +19,7 @@ local Safe, Clean = U and U.Safe, U and U.Clean
 local AH = ns.AH
 
 local COMMODITY = Enum and Enum.ItemCommodityStatus and Enum.ItemCommodityStatus.Commodity or 2
-local LIST_WIDTH = 600
+local DETAIL_LEAST = 340 -- the item chosen, at its narrowest
 local DROP_HEIGHT = 40 -- the box an item is dropped on
 local LOOK_WAIT = 5 -- seconds without an answer before the next item
 
@@ -509,6 +509,7 @@ local function Build(page)
 	local intro = Skin.Text(page, "GameTooltipText", "soft")
 	intro:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -8)
 	intro:SetPoint("RIGHT", page, "RIGHT", -320, 0)
+	intro:SetHeight(32)
 	intro:SetJustifyH("LEFT")
 	intro:SetText(L.DEALS_INTRO)
 	local search = Skin.Button(page, L.SEARCH_ALL, LookAll, "main", 140)
@@ -525,7 +526,7 @@ local function Build(page)
 	-- page is shown.
 	local drop = Skin.Panel(page)
 	drop:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -44)
-	drop:SetSize(LIST_WIDTH, DROP_HEIGHT)
+	drop:SetSize(600, DROP_HEIGHT)
 	drop:EnableMouse(true)
 	local plus = Skin.Glyph(drop, "plus", 16)
 	plus:SetPoint("LEFT", drop, "LEFT", 14, 0)
@@ -546,14 +547,17 @@ local function Build(page)
 	end
 	drop:SetScript("OnReceiveDrag", Take)
 	drop:SetScript("OnMouseUp", Take)
-	list = Skin.Table(page, {
-		nameTitle = L.COL_ITEM, width = LIST_WIDTH, rows = 14, onClick = Choose, onDraw = Draw,
+	local spec = {
+		nameTitle = L.COL_ITEM, rowHeight = ns.ChipRowHeight(), width = 600, rows = 12, most = 60, nameLeast = 150, onClick = Choose, onDraw = Draw,
+		-- (the merchant's price leaves first when the room is short, then the count; the cost takes the room spare)
 		columns = {
-			{ key = "count", title = L.DEAL_COL_COUNT, width = 80 },
-			{ key = "cost", title = L.DEAL_COL_COST, width = 100 },
-			{ key = "merchant", title = L.COL_MERCHANT, width = 80 },
+			{ key = "count", title = L.DEAL_COL_COUNT, width = 80, drop = 1 },
+			{ key = "cost", title = L.DEAL_COL_COST, width = 100, grow = 1 },
+			{ key = "merchant", title = L.COL_MERCHANT, width = 80, drop = 2, grow = 1 },
 		},
-	})
+	}
+	list = Skin.Table(page, spec)
+	ns.CapChips(list, spec)
 	list:SetPoint("TOPLEFT", drop, "BOTTOMLEFT", 0, -10)
 	-- (the words for the hand in use, told again at each opening)
 	local function Told()
@@ -563,7 +567,7 @@ local function Build(page)
 	end
 	Told()
 	drop:HookScript("OnShow", Told)
-	for _, row in ipairs(list.rows) do row:HookScript("OnReceiveDrag", Take) end
+	list:EachRow(function(row) row:HookScript("OnReceiveDrag", Take) end)
 	list:EnableMouse(true)
 	list:HookScript("OnReceiveDrag", Take)
 	-- On the right: the item chosen.
@@ -616,7 +620,12 @@ local function Build(page)
 	local remove = Skin.Button(inner, L.DEAL_REMOVE, function() if chosen then ns.RemoveDeal(chosen) end end, nil, 110)
 	remove:SetHeight(36)
 	remove:SetPoint("BOTTOMLEFT")
-	function page:Fit(height) list:Fit(height - 44 - DROP_HEIGHT - 10) end
+	-- (the list takes a little more than half, the item chosen what is left, never less than it needs)
+	function page:Fit(height, width)
+		local wide = math.max(300, math.min(math.floor(width * 0.58), width - ns.GAP - DETAIL_LEAST))
+		drop:SetWidth(wide)
+		list:Resize(wide, height - 44 - DROP_HEIGHT - 10)
+	end
 	DrawDetail()
 end
 

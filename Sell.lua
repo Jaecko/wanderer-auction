@@ -23,7 +23,8 @@ local AH = ns.AH
 
 local COMMODITY = Enum and Enum.ItemCommodityStatus and Enum.ItemCommodityStatus.Commodity or 2
 local POOR = Enum and Enum.ItemQuality and Enum.ItemQuality.Poor or 0
-local LIST_WIDTH, LEVELS_WIDTH = 300, 300
+local listWidth, levelsWidth = 300, 300 -- (the list of your bags, and what is for sale: from the room, see Fit)
+local PANE_LEAST, DETAIL_LEAST = 240, 310 -- the least of each list, of the item chosen between them
 local STRIP = 22 -- the status strip at the bottom of the page
 local SILVER = rawget(_G, "COPPER_PER_SILVER") or 100
 
@@ -841,27 +842,29 @@ end
 
 local function Build(page)
 	list = Skin.Table(page, {
-		nameTitle = L.COL_ITEM, width = LIST_WIDTH, rows = 26, onDraw = function() Draw() end,
+		nameTitle = L.COL_ITEM, width = listWidth, rows = 12, most = 40, nameLeast = 100, onDraw = function() Draw() end,
 		onClick = function(entry) Select(entry) end,
-		columns = { { key = "qty", title = L.COL_QTY, width = 34 }, { key = "price", title = L.COL_PRICE, width = 92 } },
+		-- (the price leaves first when the room is short)
+		columns = { { key = "qty", title = L.COL_QTY, width = 34 }, { key = "price", title = L.COL_PRICE, width = 92, drop = 1 } },
 	})
 	list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
 	list.empty:SetText(L.EMPTY)
 	-- What is for sale now, on the right.
 	detail.levelsCaps = Skin.Caps(page, L.LEVELS_TITLE)
-	detail.levelsCaps:SetPoint("TOPLEFT", page, "TOPRIGHT", -LEVELS_WIDTH, 0)
+	detail.levelsCaps:SetPoint("TOPLEFT", page, "TOPRIGHT", -levelsWidth, 0)
 	detail.levelsCaps:Hide()
 	levelsList = Skin.Table(page, {
-		nameTitle = L.LEVEL_PRICE, width = LEVELS_WIDTH, rows = 16, icon = false, rowHeight = Skin.ROW and Skin.ROW.normal or 34,
+		nameTitle = L.LEVEL_PRICE, width = levelsWidth, rows = 12, most = 40, nameLeast = 70, icon = false, rowHeight = Skin.ROW and Skin.ROW.normal or 34,
 		onDraw = function() DrawLevels() end,
 		onClick = function(level) SetPrice(level.price) end,
-		columns = { { key = "count", title = L.LEVEL_COUNT, width = 58 }, { key = "tag", title = "", width = 92 } },
+		-- (how many are sold leaves first when the room is short: the tag, "advised", stays)
+		columns = { { key = "count", title = L.LEVEL_COUNT, width = 58, drop = 1 }, { key = "tag", title = "", width = 92 } },
 	})
 	levelsList:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -22)
 	levelsList:Hide()
 	detail.levelsHint = Skin.Text(page, "GameTooltipTextSmall", "muted")
 	detail.levelsHint:SetPoint("TOPLEFT", levelsList, "BOTTOMLEFT", 6, -6)
-	detail.levelsHint:SetWidth(LEVELS_WIDTH - 12)
+	detail.levelsHint:SetWidth(levelsWidth - 12)
 	detail.levelsHint:SetJustifyH("LEFT")
 	detail.levelsHint:SetText(L.LEVELS_HINT)
 	detail.levelsHint:Hide()
@@ -872,9 +875,24 @@ local function Build(page)
 	end, L.DEAL_WATCH_DESC)
 	detail.toDeals:SetPoint("TOPLEFT", detail.levelsHint, "BOTTOMLEFT", -6, -6)
 	detail.toDeals:Hide()
-	function page:Fit(height)
-		list:Fit(height - STRIP - 8)
-		levelsList:Fit(height - STRIP - 22 - 90)
+	-- The two lists take a little under a third each, the item chosen what is left (never less than it needs).
+	function page:Fit(height, width)
+		local room = width - 2 * ns.GAP - DETAIL_LEAST
+		listWidth = math.max(PANE_LEAST, math.min(math.floor(width * 0.3), 480))
+		levelsWidth = math.max(PANE_LEAST, math.min(math.floor(width * 0.28), 420))
+		if listWidth + levelsWidth > room then listWidth = math.max(PANE_LEAST, room - levelsWidth) end
+		detail.levelsCaps:SetPoint("TOPLEFT", self, "TOPRIGHT", -levelsWidth, 0)
+		detail.levelsHint:SetWidth(levelsWidth - 12)
+		detail.frame:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -(levelsWidth + ns.GAP), STRIP)
+		-- (the height beyond the first one shared as air between the blocks, up to 14 each)
+		local air = math.max(0, math.min(14, math.floor((height - 516) / 5)))
+		local base = { -22, -10, -14 }
+		for index, piece in ipairs(detail.air) do
+			local point, relative, relPoint, x = piece:GetPoint(1)
+			piece:SetPoint(point, relative, relPoint, x, base[index] - air)
+		end
+		list:Resize(listWidth, height - STRIP - 8)
+		levelsList:Resize(levelsWidth, height - STRIP - 22 - 90)
 	end
 	-- The status strip.
 	local stripRule = Skin.Rule(page, false, 0.1)
@@ -909,7 +927,7 @@ local function Build(page)
 	detail.pick:SetText(L.PICK)
 	local frame = CreateFrame("Frame", nil, page)
 	frame:SetPoint("TOPLEFT", list, "TOPRIGHT", ns.GAP, 0)
-	frame:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -(LEVELS_WIDTH + ns.GAP), STRIP)
+	frame:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -(levelsWidth + ns.GAP), STRIP)
 	frame:Hide()
 	detail.frame = frame
 	detail.icon = Skin.Icon(frame, 40)
@@ -929,9 +947,7 @@ local function Build(page)
 	window:HookScript("OnMouseDown", Take)
 	detail.icon:EnableMouse(true)
 	detail.icon:HookScript("OnReceiveDrag", Take)
-	for _, rows in ipairs({ list.rows, levelsList.rows }) do
-		for _, row in ipairs(rows) do row:HookScript("OnReceiveDrag", Take) end
-	end
+	for _, shown in ipairs({ list, levelsList }) do shown:EachRow(function(row) row:HookScript("OnReceiveDrag", Take) end) end
 	detail.name = W.Skin.CreateText(frame, "GameFontNormalLarge")
 	detail.name:SetPoint("TOPLEFT", detail.icon, "TOPRIGHT", 10, -2)
 	detail.name:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
@@ -941,6 +957,7 @@ local function Build(page)
 	-- The price.
 	local priceCaps = Skin.Caps(frame, L.SELL_PRICE_EACH)
 	priceCaps:SetPoint("TOPLEFT", detail.icon, "BOTTOMLEFT", 0, -22)
+	detail.air = { priceCaps }
 	local function PriceChosen(copper)
 		detail.price, detail.typed = Keep(copper), true
 		UpdateSale()
@@ -974,7 +991,8 @@ local function Build(page)
 		detail.market:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
 		detail.market:SetJustifyH("LEFT")
 	end
-	qtyCaps:SetPoint("TOPLEFT", detail.market or detail.verdict, "BOTTOMLEFT", 0, -14)
+	qtyCaps:SetPoint("TOPLEFT", detail.market or detail.verdict, "BOTTOMLEFT", 0, -10)
+	detail.air[2] = qtyCaps
 	detail.qtyBox = Skin.CreateInput(frame, nil, 5)
 	detail.qtyBox:SetSize(70, 32)
 	if detail.qtyBox.SetNumeric then detail.qtyBox:SetNumeric(true) end
@@ -1000,7 +1018,8 @@ local function Build(page)
 	detail.what = Skin.Text(frame, "GameTooltipTextSmall", "muted")
 	detail.what:SetPoint("LEFT", detail.max, "RIGHT", 10, 0)
 	local durationCaps = Skin.Caps(frame, L.SELL_DURATION)
-	durationCaps:SetPoint("TOPLEFT", detail.qtyBox, "BOTTOMLEFT", 0, -18)
+	durationCaps:SetPoint("TOPLEFT", detail.qtyBox, "BOTTOMLEFT", 0, -14)
+	detail.air[3] = durationCaps
 	detail.durations = Skin.Choices(frame, { { 1, ns.DurationName(1) }, { 2, ns.DurationName(2) }, { 3, ns.DurationName(3) } }, function(value)
 		-- (the last one chosen, kept: the next sale uses it)
 		W.ChangeEverywhere(function() if ns.Settings() then ns.Settings().duration = tostring(value) end end)
@@ -1009,9 +1028,10 @@ local function Build(page)
 	detail.durations:SetPoint("TOPLEFT", durationCaps, "BOTTOMLEFT", 0, -6)
 	-- The money.
 	local card = Skin.Panel(frame)
-	card:SetPoint("TOPLEFT", detail.durations, "BOTTOMLEFT", 0, -20)
-	card:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
-	card:SetHeight(98)
+	-- (the money card stands over the buttons, at one place for every item: the hint lines above it come and go)
+	card:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 44 + 14)
+	card:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 44 + 14)
+	card:SetHeight(90 + (ns.ChipRowHeight() - 38) * 3) -- (taller with the words)
 	local totalLabel = Skin.Text(card, "GameTooltipText", "soft")
 	totalLabel:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
 	totalLabel:SetText(L.SELL_TOTAL)
@@ -1021,13 +1041,13 @@ local function Build(page)
 	detail.netLabel = Skin.Text(card, "GameTooltipText", "soft")
 	detail.netLabel:SetPoint("TOPLEFT", totalLabel, "BOTTOMLEFT", 0, -8)
 	detail.net = Skin.Text(card, "GameTooltipText", "good")
-	detail.net:SetPoint("RIGHT", card, "RIGHT", -12, 0)
-	detail.net:SetPoint("TOP", detail.netLabel, "TOP", 0, 0)
+	detail.net:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -(10 + 14 + 8))
+	detail.net:SetJustifyH("RIGHT")
 	local depositLabel = Skin.Text(card, "GameTooltipTextSmall", "soft")
-	depositLabel:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 12, 10)
+	depositLabel:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 12, 8)
 	depositLabel:SetText(L.SELL_DEPOSIT)
 	detail.deposit = Skin.Text(card, "GameTooltipTextSmall", "text")
-	detail.deposit:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 10)
+	detail.deposit:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 8)
 	-- (an item's starting bid, above the deposit)
 	detail.bidLabel = Skin.Text(card, "GameTooltipTextSmall", "soft")
 	detail.bidLabel:SetPoint("BOTTOMLEFT", depositLabel, "TOPLEFT", 0, 6)
@@ -1037,12 +1057,12 @@ local function Build(page)
 	-- The buttons: post (Space), pass (Shift+Space).
 	detail.skip = Skin.Button(frame, L.SELL_SKIP, function() Move(1) end, nil, 150)
 	detail.skip:SetHeight(44)
-	detail.skip:SetPoint("TOPRIGHT", card, "BOTTOMRIGHT", 0, -16)
+	detail.skip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
 	ns.KeyLabel(detail.skip, L.KEY_SHIFT_SPACE)
 	detail.skip:SetWidth(U.Measure(detail.skip.caption, "GetStringWidth", 60) + U.Measure(detail.skip.keyLabel, "GetStringWidth", 60) + 44)
 	detail.post = Skin.Button(frame, L.SELL_POST, function() Post() end, "main")
 	detail.post:SetHeight(44)
-	detail.post:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -16)
+	detail.post:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
 	detail.post:SetPoint("RIGHT", detail.skip, "LEFT", -10, 0)
 	ns.KeyLabel(detail.post, L.KEY_SPACE, true)
 end

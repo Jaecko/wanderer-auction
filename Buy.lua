@@ -21,8 +21,10 @@ local Skin = W and W.Skin
 local Safe, Clean = U and U.Safe, U and U.Clean
 local AH = ns.AH
 
-local AUCTION_ROWS = 7
+local AUCTION_ROWS = 20 -- (the most shown: as many as the height holds)
 local QTY_WIDTH = 64 -- an item's auctions: the count's column, before the buyout's
+local bidShift = 160 -- the bid's column, from the buyout's (wider with the room, see Fit)
+local auctionStep = 30 -- an auction's line and the space under it (taller with the size of the words)
 local RAIL_WIDTH, RAIL_ROW, RAIL_ROWS = 180, 22, 40
 local USUAL_GOOD, USUAL_DEAR = 0.9, 1.25 -- a price under 90 % of its usual one: good; over 125 %: dear
 
@@ -494,7 +496,7 @@ function Update()
 	local bid = detail.bidMoney:Get()
 	buttons.bid:SetEnabled(bidding and bid >= (auction.minBid or 0) and true or false)
 	if detail.item:IsShown() then
-		detail.item:SetPoint("BOTTOMRIGHT", detail.bidOpen and detail.bidBox or buttons.buy, "TOP", 0, 12)
+		detail.item:SetPoint("BOTTOMRIGHT", detail.bidOpen and detail.bidBox or buttons.buy, "TOPRIGHT", 0, 10)
 		DrawAuctions()
 	end
 end
@@ -536,7 +538,7 @@ function ns.BuyPanel() return detail, buttons end -- (tests)
 local function Rows()
 	local height = U.Measure(detail.item, "GetHeight", 0)
 	if height <= 0 then return 4 end
-	return math.max(2, math.min(#detail.auctionRows, math.floor((height - 28) / 30)))
+	return math.max(2, math.min(#detail.auctionRows, math.floor((height - 28) / auctionStep)))
 end
 
 function DrawAuctions()
@@ -578,9 +580,9 @@ function DrawAuctions()
 			row.bid:SetText(shown and shown > 0 and U.Coins(shown) or "")
 			row.bid:ClearAllPoints()
 			if word then
-				row.bid:SetPoint("TOPLEFT", row, "TOPLEFT", 8 + QTY_WIDTH + 160, -2)
+				row.bid:SetPoint("TOPLEFT", row, "TOPLEFT", 8 + QTY_WIDTH + bidShift, -2)
 			else
-				row.bid:SetPoint("LEFT", row, "LEFT", 8 + QTY_WIDTH + 160, 0)
+				row.bid:SetPoint("LEFT", row, "LEFT", 8 + QTY_WIDTH + bidShift, 0)
 			end
 			row.bidWhat:SetText(word or "")
 			row.bidWhat:SetTextColor(Skin.RGB(tone or "muted"))
@@ -589,7 +591,7 @@ function DrawAuctions()
 	end
 	detail.noAuction:SetShown(#auctions == 0)
 	if detail.auctionBar then
-		detail.auctionBar:SetHeight(rows * 30 - 2)
+		detail.auctionBar:SetHeight(rows * auctionStep - 2)
 		detail.auctionBar:Set(#auctions, rows, auctionOffset)
 	end
 end
@@ -863,6 +865,16 @@ local function BuildRail(page)
 		row:Hide()
 		rail.rows[index] = row
 	end
+	-- (the least it takes to say the widest of the first categories, in the words in use)
+	local probe = Skin.Text(frame, "GameTooltipText", "text")
+	probe:SetText(L.ALL_CATEGORIES)
+	local widest = U.Measure(probe, "GetStringWidth", 100)
+	for _, node in ipairs(Tree()) do
+		probe:SetText(node.name)
+		widest = math.max(widest, U.Measure(probe, "GetStringWidth", 100))
+	end
+	probe:Hide()
+	rail.least = math.ceil(widest) + 10 + 14 + 4 + Skin.SCROLL_WIDTH
 	rail.bar = Skin.ScrollBar(frame, function(offset)
 		rail.offset = math.floor(offset + 0.5)
 		DrawRail()
@@ -919,8 +931,25 @@ local function BuildFilters(page, anchor)
 	end
 end
 
+-- The filters in a line; when the room is short, "usable only" goes under them (the table lower by that line).
+local function LayFilters(room)
+	local usable = buttons.usable
+	if not usable then return end
+	local width = detail.levelsLabel:GetStringWidth() + 6 + detail.minLevel:GetWidth() + 4 + detail.dash:GetStringWidth() + 4 + detail.maxLevel:GetWidth()
+	for _, toggle in ipairs(buttons.qualities) do width = width + (toggle == buttons.qualities[1] and 16 or 4) + toggle:GetWidth() end
+	width = width + 14 + usable:GetWidth()
+	usable:ClearAllPoints()
+	if width > room then
+		usable:SetPoint("TOPLEFT", detail.levelsLabel, "BOTTOMLEFT", -3, -6)
+		detail.extra = 28
+	else
+		usable:SetPoint("LEFT", buttons.qualities[#buttons.qualities] or detail.maxLevel, "RIGHT", 14, 0)
+		detail.extra = 0
+	end
+end
+
 -- Your recent searches under the filters, a small button each (as many as the row holds); the table lower then.
-local function Top() return Recent()[1] and TOP_RECENT or TOP end
+local function Top() return (Recent()[1] and TOP_RECENT or TOP) + (detail.extra or 0) end
 local function Short(text)
 	if #text <= RECENT_LETTERS then return text end
 	-- (cut, never inside a letter of several bytes)
@@ -930,7 +959,7 @@ end
 function DrawRecent()
 	local page = detail.page
 	if not page then return end
-	local searches, x, room = Recent(), 0, list:GetWidth() or 0
+	local searches, x, room = Recent(), 0, (page.width or 992) - detail.left
 	for index = 1, RECENT_KEPT do
 		local text, button = searches[index], recent[index]
 		if text and not button then
@@ -956,14 +985,14 @@ function DrawRecent()
 			button.search = text
 			if text then button:SetLabel(Short(text)) end
 			button:ClearAllPoints()
-			button:SetPoint("TOPLEFT", page, "TOPLEFT", detail.left + x, -84)
+			button:SetPoint("TOPLEFT", page, "TOPLEFT", detail.left + x, -(84 + (detail.extra or 0)))
 			x = x + (button:GetWidth() or 0) + 6
 			button:SetShown(text ~= nil and x - 6 <= room)
 		end
 	end
 	list:SetPoint("TOPLEFT", page, "TOPLEFT", detail.left, -Top())
 	detail.frame:SetPoint("TOPLEFT", page, "TOPLEFT", detail.left, -Top())
-	if page.height then page:Fit(page.height) end
+	if page.height then page:Fit(page.height, page.width) end
 end
 
 local function Build(page)
@@ -992,6 +1021,7 @@ local function Build(page)
 	local levels = Skin.Text(page, "GameTooltipTextSmall", "muted")
 	levels:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -16)
 	levels:SetText(L.LEVELS)
+	detail.levelsLabel = levels
 	detail.minLevel = W.Skin.CreateInput(page, nil, 3)
 	detail.minLevel:SetSize(40, 24)
 	detail.minLevel:SetNumeric(true)
@@ -999,6 +1029,7 @@ local function Build(page)
 	local dash = Skin.Text(page, "GameTooltipTextSmall", "muted")
 	dash:SetPoint("LEFT", detail.minLevel, "RIGHT", 4, 0)
 	dash:SetText(L.TO)
+	detail.dash = dash
 	detail.maxLevel = W.Skin.CreateInput(page, nil, 3)
 	detail.maxLevel:SetSize(40, 24)
 	detail.maxLevel:SetNumeric(true)
@@ -1012,9 +1043,9 @@ local function Build(page)
 	end
 	BuildFilters(page, detail.maxLevel)
 	-- The results: sorted by a click on a column's title.
-	list = Skin.Table(page, {
-		nameTitle = L.COL_ITEM,
-		width = 780, rows = 26, onClick = Choose, onDraw = DrawResults, nameSort = "name",
+	local spec = {
+		nameTitle = L.COL_ITEM, nameLeast = 150, rowHeight = ns.ChipRowHeight(),
+		width = 794, rows = 12, most = 60, onClick = Choose, onDraw = DrawResults, nameSort = "name",
 		padRight = true, padRightWord = L.PAD_CARD, -- (its right click: the item's card)
 		onSort = function(sort)
 			Saved().sort = sort
@@ -1022,24 +1053,56 @@ local function Build(page)
 			DrawResults()
 		end,
 		columns = {
-			{ key = "level", title = L.COL_LEVEL, width = 48, sort = "level" },
+			-- (as the room falls: the merchant's price leaves first, then the usual one, then the level)
+			{ key = "level", title = L.COL_LEVEL, width = 48, sort = "level", drop = 1 },
 			{ key = "total", title = L.COL_AVAILABLE, width = 64 },
-			{ key = "price", title = L.COL_PRICE, width = 110, sort = "price" },
-			{ key = "usual", title = L.COL_USUAL, width = 110 },
-			{ key = "merchant", title = L.COL_MERCHANT, width = 96 },
+			{ key = "price", title = L.COL_PRICE, width = 110, sort = "price", grow = 1 },
+			{ key = "usual", title = L.COL_USUAL, width = 110, drop = 2, grow = 1 },
+			{ key = "merchant", title = L.COL_MERCHANT, width = 96, drop = 3, grow = 1 },
 		},
-	})
+	}
+	list = Skin.Table(page, spec)
+	ns.CapChips(list, spec)
 	list:SetPoint("TOPLEFT", page, "TOPLEFT", left, -TOP)
 	list:SetPoint("RIGHT", page, "RIGHT", 0, 0)
 	list.empty:SetText(L.SEARCH_START)
 	-- (each result's "⋯", before its columns: its card, as its right click)
-	for _, row in ipairs(list.rows) do
+	list:EachRow(function(row)
 		row.menu = Skin.RowMore(row, function(owner) if owner.entry then ResultCard(owner.menu, owner.entry) end end, row.cells.level)
-	end
-	function page:Fit(height)
+	end)
+	-- The rail of categories, the results (or the item chosen, in their place) and its two parts take the room.
+	function page:Fit(height, width)
 		self.height = height
-		list:Fit(height - Top())
+		width = width or self.width or 992
+		local before = self.width
+		self.width = width
+		local railWidth = math.max(150, rail.least or 0, math.min(220, math.floor(width * 0.18)))
+		rail.frame:SetWidth(railWidth)
+		detail.left = railWidth + 18
+		local room = width - detail.left
+		box:SetPoint("TOPLEFT", self, "TOPLEFT", detail.left, 0)
+		list:SetPoint("TOPLEFT", self, "TOPLEFT", detail.left, -Top())
+		detail.frame:SetPoint("TOPLEFT", self, "TOPLEFT", detail.left, -Top())
+		-- (the market beside the item: a little over a third, never too narrow for its lines; the two stay together)
+		local aside = math.max(230, detail.asideLeast or 0, math.min(460, math.floor(room * 0.38)))
+		local mainWidth = room - ns.GAP - aside
+		detail.main:SetWidth(mainWidth)
+		detail.aside:ClearAllPoints()
+		detail.aside:SetPoint("TOPRIGHT", detail.frame, "TOPRIGHT", 0, 0)
+		detail.aside:SetWidth(aside)
+		bidShift = math.max(100, math.min(200, math.floor((mainWidth - QTY_WIDTH - 118) * 0.55)))
+		LayFilters(room)
+		box:SetPoint("TOPLEFT", self, "TOPLEFT", detail.left, 0)
+		list:SetPoint("TOPLEFT", self, "TOPLEFT", detail.left, -Top())
+		detail.frame:SetPoint("TOPLEFT", self, "TOPLEFT", detail.left, -Top())
+		detail.heads[3]:SetPoint("LEFT", detail.heads[2], "LEFT", bidShift, 0)
+		for _, row in ipairs(detail.auctionRows) do
+			row.bidWhat:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 8 + QTY_WIDTH + bidShift, 2)
+		end
+		list:Resize(room, height - Top())
 		rail.Fit(height)
+		if before ~= width then DrawRecent() end
+		if chosen and not chosen.commodity then DrawAuctions() end
 	end
 	list.empty:Show()
 	-- The one chosen, in the results' place: back to them, the item, its auctions or how many, the buttons; the
@@ -1058,6 +1121,7 @@ local function Build(page)
 	main:SetPoint("TOPLEFT", back, "BOTTOMLEFT", 0, -14)
 	main:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
 	main:SetWidth(470)
+	detail.main = main
 	detail.icon = Skin.Icon(main, 40)
 	detail.icon:SetPoint("TOPLEFT")
 	detail.name = W.Skin.CreateText(main, "GameFontNormalLarge")
@@ -1070,7 +1134,8 @@ local function Build(page)
 	local aside = Skin.Panel(frame)
 	aside:SetPoint("TOPLEFT", main, "TOPRIGHT", ns.GAP, 0)
 	aside:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
-	aside:SetHeight(104)
+	detail.aside = aside
+	aside:SetHeight(104 + (ns.ChipRowHeight() - 38) * 2)
 	local asideCaps = Skin.Caps(aside, L.MARKET)
 	asideCaps:SetPoint("TOPLEFT", aside, "TOPLEFT", 14, -12)
 	detail.usual = Skin.SummaryLine(aside, nil, L.USUAL_PRICE)
@@ -1079,6 +1144,12 @@ local function Build(page)
 	detail.usual:SetPoint("RIGHT", aside, "RIGHT", -14, 0)
 	detail.seen = Skin.SummaryLine(aside, detail.usual, L.SEEN)
 	detail.merchant = Skin.SummaryLine(aside, detail.seen, L.MERCHANT_LINE)
+	-- (each a line, the label and its value: the market beside the item is never narrower than the two together)
+	detail.asideLeast = 0
+	for _, line in ipairs({ detail.usual, detail.seen, detail.merchant }) do
+		if line.label.SetWordWrap then line.label:SetWordWrap(false) end
+		detail.asideLeast = math.max(detail.asideLeast, math.ceil(U.Measure(line.label, "GetStringWidth", 100)) + 150)
+	end
 	buttons.deals = Skin.SmallButton(frame, L.DEAL_WATCH, function(self)
 		if chosen and ns.AddDeal and ns.AddDeal(chosen.id, chosen.commodity, chosen.key) then self:Hide() end
 	end, L.DEAL_WATCH_DESC_BUY)
@@ -1089,7 +1160,7 @@ local function Build(page)
 	local qty = CreateFrame("Frame", nil, main)
 	qty:SetPoint("TOPLEFT", detail.icon, "BOTTOMLEFT", 0, -16)
 	qty:SetPoint("RIGHT", main, "RIGHT", 0, 0)
-	qty:SetHeight(54)
+	qty:SetHeight(58)
 	local howMany = Skin.Caps(qty, L.HOW_MANY)
 	howMany:SetPoint("TOPLEFT")
 	local function Step(delta) SetWant(Wanted() + delta) end
@@ -1129,7 +1200,8 @@ local function Build(page)
 	Skin.Tooltip(detail.amount, function() return (U.UsingPad and U.UsingPad()) and { L.HOW_MANY, L.HOW_MANY_PAD } or nil end, "ANCHOR_TOP")
 	-- The total, big, and under it what each costs (or what is missing).
 	local totalCaps = Skin.Caps(main, L.TOTAL_LABEL)
-	totalCaps:SetPoint("TOPLEFT", qty, "BOTTOMLEFT", 0, -6)
+	-- (the total beside how many, so that the auctions have the room)
+	totalCaps:SetPoint("TOPLEFT", qty, "TOPLEFT", 250, 0)
 	detail.total = Skin.Text(main, "GameTooltipHeaderText", "text")
 	if Skin.FONT and Skin.FONT.xl and detail.total.SetFontObject then detail.total:SetFontObject(Skin.FONT.xl) end
 	detail.total:SetPoint("TOPLEFT", totalCaps, "BOTTOMLEFT", 0, -4)
@@ -1168,8 +1240,8 @@ local function Build(page)
 	ns.PadSteps(detail.bidMoney, L.YOUR_BID, function() return auction and auction.minBid or 0 end, function() Update() end)
 	-- An item: its auctions (the cheapest first, the ones a purchase of this many takes lit).
 	local item = CreateFrame("Frame", nil, main)
-	item:SetPoint("TOPLEFT", detail.average, "BOTTOMLEFT", 0, -14)
-	item:SetPoint("BOTTOMRIGHT", buttons.buy, "TOPRIGHT", 0, 12)
+	item:SetPoint("TOPLEFT", qty, "BOTTOMLEFT", 0, -10)
+	item:SetPoint("BOTTOMRIGHT", buttons.buy, "TOPRIGHT", 0, 10)
 	item:EnableMouseWheel(true)
 	item:SetScript("OnMouseWheel", function(_, delta)
 		auctionOffset = auctionOffset - delta
@@ -1185,13 +1257,20 @@ local function Build(page)
 	end
 	detail.heads[1]:SetPoint("TOPLEFT", itsAuctions, "BOTTOMLEFT", 8, -10)
 	detail.heads[2]:SetPoint("LEFT", detail.heads[1], "LEFT", QTY_WIDTH, 0)
-	detail.heads[3]:SetPoint("LEFT", detail.heads[2], "LEFT", 160, 0)
+	detail.heads[3]:SetPoint("LEFT", detail.heads[2], "LEFT", bidShift, 0)
 	detail.heads[4]:SetPoint("TOPRIGHT", item, "TOPRIGHT", -8 - Skin.SCROLL_WIDTH, -24)
 	detail.auctionRows = {}
+	-- (two lines of the words in use: the bid, what it is, in a line)
+	local probe, probeSmall = Skin.Text(item, "GameTooltipTextSmall", "soft"), Skin.Text(item, "GameTooltipTextSmall", "muted")
+	probe:SetText("0")
+	probeSmall:SetText("0")
+	auctionStep = math.max(30, math.ceil(U.Measure(probe, "GetStringHeight", 12) + U.Measure(probeSmall, "GetStringHeight", 12)) + 8)
+	probe:Hide()
+	probeSmall:Hide()
 	for index = 1, AUCTION_ROWS do
 		local row = CreateFrame("Button", nil, item)
-		row:SetHeight(28)
-		row:SetPoint("TOPLEFT", itsAuctions, "BOTTOMLEFT", 0, -26 - (index - 1) * 30)
+		row:SetHeight(auctionStep - 2)
+		row:SetPoint("TOPLEFT", itsAuctions, "BOTTOMLEFT", 0, -26 - (index - 1) * auctionStep)
 		row:SetPoint("RIGHT", item, "RIGHT", -Skin.SCROLL_WIDTH, 0)
 		row.ground = row:CreateTexture(nil, "BACKGROUND")
 		row.ground:SetAllPoints()
@@ -1213,9 +1292,13 @@ local function Build(page)
 		row.each:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 8 + QTY_WIDTH, 2)
 		row.bid = Skin.Text(row, "GameTooltipTextSmall", "soft")
 		row.bidWhat = Skin.Text(row, "GameTooltipTextSmall", "muted")
-		row.bidWhat:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 8 + QTY_WIDTH + 160, 2)
+		row.bidWhat:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 8 + QTY_WIDTH + bidShift, 2)
 		row.time = Skin.Text(row, "GameTooltipTextSmall", "muted")
 		row.time:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+		-- (each a line of its own, never wrapped)
+		for _, text in ipairs({ row.qty, row.buyout, row.each, row.bid, row.bidWhat, row.time }) do
+			if text.SetWordWrap then text:SetWordWrap(false) end
+		end
 		-- (the game's own modified clicks first: Shift links it in the chat, Ctrl tries it on)
 		row:SetScript("OnClick", function(self)
 			if not self.entry or (U.ItemClick and U.ItemClick(self.entry.link or (chosen and chosen.link))) then return end
@@ -1229,7 +1312,7 @@ local function Build(page)
 		DrawAuctions()
 	end)
 	detail.auctionBar:SetPoint("TOPRIGHT", item, "TOPRIGHT", 0, -26)
-	detail.auctionBar:SetHeight(AUCTION_ROWS * 30 - 2)
+	detail.auctionBar:SetHeight(AUCTION_ROWS * auctionStep - 2)
 	detail.noAuction = Skin.Text(item, "GameTooltipTextSmall", "muted")
 	detail.noAuction:SetPoint("TOPLEFT", itsAuctions, "BOTTOMLEFT", 0, -30)
 	detail.noAuction:SetText(L.SEARCH_NONE)

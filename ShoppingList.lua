@@ -13,7 +13,6 @@ local U = W and W.Util
 local Skin = W and W.Skin
 
 local WIDTH, HEIGHT = 560, 420
-local ROWS = 12
 
 local window, list, rows = nil, nil, {}
 local tab -- the merchant's side tab
@@ -37,7 +36,7 @@ function ns.ShoppingLack()
 end
 
 local function Draw()
-	if not (list and window:IsShown()) then return end
+	if not (list and window and window:IsShown()) then return end
 	local offset = list:Clamp(#rows)
 	for index, row in ipairs(list.rows) do
 		local entry = rows[index + offset]
@@ -79,7 +78,7 @@ local function Gather()
 	-- (the short explanation under the table only while the section is there)
 	if window and window.provNote and window.provNote:IsShown() ~= (learned[1] ~= nil) then
 		window.provNote:SetShown(learned[1] ~= nil)
-		window.fit()
+		window.Adapt()
 	end
 	Draw()
 end
@@ -120,26 +119,22 @@ local function Ask(id, keep)
 	end, 5)
 end
 
-local function Create()
-	window = Skin.CreateWindow("WandererAuctionShoppingList", "MEDIUM")
-	Skin.Sounds(window, Skin.SOUNDS.open, Skin.SOUNDS.close)
-	Skin.Dress(window, { "CENTER", UIParent, "CENTER", 260, 60 }, "auctionShoppingPos")
-	window:SetSize(WIDTH, HEIGHT)
-	local _, title, margin = Skin.Header(window, "Wanderer", L.SHOPPING, { settings = "ext:auction" })
-	local intro = Skin.Text(window, "GameTooltipTextSmall", "muted")
+
+local function Build(self)
+	local margin = self.margin
+	local intro = Skin.Text(self, "GameTooltipTextSmall", "muted")
 	-- (the game look: the title in the game's bar, the intro in its place, left of the cog)
-	if Skin.GameWindows and Skin.GameWindows() then
-		intro:SetPoint("TOPLEFT", window, "TOPLEFT", margin, -8)
-		intro:SetPoint("RIGHT", window, "RIGHT", -(margin + 20), 0)
+	local gameLook = Skin.GameWindows and Skin.GameWindows()
+	if gameLook then
+		intro:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -8)
 	else
-		intro:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-		intro:SetPoint("RIGHT", window, "RIGHT", -margin, 0)
+		intro:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -6)
 	end
 	intro:SetJustifyH("LEFT")
 	intro:SetText(L.LIST_INTRO)
-	window.intro = intro
-	list = Skin.Table(window, {
-		nameTitle = L.COL_ITEM, width = WIDTH - margin * 2, rows = ROWS,
+	self.intro = intro
+	local spec = {
+		nameTitle = L.COL_ITEM, rowHeight = ns.ChipRowHeight(), width = WIDTH - margin * 2, rows = 8, most = 40, nameLeast = 120,
 		-- A click (left or right): its card beside its row (how many, always on you, your highest price, off it).
 		onClick = function(entry)
 			local owner
@@ -147,58 +142,53 @@ local function Create()
 			if entry.provision then return ProvisionMenu(owner, entry) end
 			ns.OpenShoppingCard(owner, entry.id)
 		end, onDraw = Draw,
+		-- (what it is for leaves when the room is short)
 		columns = {
-			{ key = "what", title = L.COL_FOR, width = 130, justify = "LEFT" },
+			{ key = "what", title = L.COL_FOR, width = 130, justify = "LEFT", drop = 1, grow = 1 },
 			{ key = "have", title = L.COL_CARRIED, width = 70 },
 		},
-	})
-	-- (under the intro, however many lines it takes in your language; the rows fitted on each show)
+	}
+	list = Skin.Table(self, spec)
+	ns.CapChips(list, spec)
 	list:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
 	list.empty:SetText(L.LIST_EMPTY)
-	local function FitList()
-		local top = window:GetTop() and intro:GetBottom() and (window:GetTop() - intro:GetBottom() + 10) or (margin + 74)
-		list:Fit(HEIGHT - top - (margin + 64) - (window.provNote and window.provNote:IsShown() and 34 or 0))
-	end
-	window.fit = FitList
 	-- (the usual rebuys' explanation, above the two switches; shown with the section)
-	window.provNote = Skin.Text(window, "GameTooltipTextSmall", "muted")
-	window.provNote:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", margin, margin + 58)
-	window.provNote:SetPoint("RIGHT", window, "RIGHT", -margin, 0)
-	window.provNote:SetJustifyH("LEFT")
-	window.provNote:SetText(L.PROV_NOTE)
-	window.provNote:Hide()
-	FitList()
+	self.provNote = Skin.Text(self, "GameTooltipTextSmall", "muted")
+	self.provNote:SetJustifyH("LEFT")
+	self.provNote:SetText(L.PROV_NOTE)
+	self.provNote:Hide()
 	-- At the auction house: all of them searched there (its own page).
-	window.search = Skin.Button(window, L.SEARCH_ALL, function()
+	self.search = Skin.Button(self, L.SEARCH_ALL, function()
 		-- (the auction house closed meanwhile: nothing to search there)
-		if not ns.AtAuction() then return window.search:Hide() end
-		window:Hide()
+		if not ns.AtAuction() then return self.search:Hide() end
+		self:Hide()
 		ns.UseWanderer("shopping")
 	end, "main")
-	window.search:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -margin, margin)
+	self.search:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -margin, margin)
 	-- Buying on arrival at merchants, for this character (the option of Wanderer's settings, here too), and
 	-- its cap: a click changes it.
-	window.autoBuy = Skin.Check(window, L.LIST_AUTOBUY, function() return ns.AutoBuy() end, function(value)
+	self.autoBuy = Skin.Check(self, L.LIST_AUTOBUY, function() return ns.AutoBuy() end, function(value)
 		ns.AutoBuy(value)
-		window.cap:SetShown(value)
+		self.cap:SetShown(value)
 	end, L.AUTOBUY_DESC)
-	window.autoBuy:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", margin, margin + 30)
+	self.autoBuy:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", margin, margin + 6 + 22 + 4)
+	self.provNote:SetPoint("BOTTOMLEFT", self.autoBuy, "TOPLEFT", 0, 6)
 	-- Taking from the bank first, at the banker, for this character.
-	window.fromBank = Skin.Check(window, L.LIST_FROMBANK, function() return ns.FromBank() end, function(value) ns.FromBank(value) end,
+	self.fromBank = Skin.Check(self, L.LIST_FROMBANK, function() return ns.FromBank() end, function(value) ns.FromBank(value) end,
 		L.FROMBANK_DESC)
-	window.fromBank:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", margin, margin + 6)
-	window.cap = Skin.SmallButton(window, "", function()
+	self.fromBank:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", margin, margin + 6)
+	self.cap = Skin.SmallButton(self, "", function()
 		Skin.AskText(L.LIST_CAP_ASK, tostring(ns.BuyCap()), function(text)
 			local gold = tonumber(text)
 			if gold and gold >= 1 then
 				ns.BuyCap(gold)
-				window.cap:SetLabel(L.LIST_CAP:format(U.Coins(ns.BuyCap() * 10000)))
+				self.cap:SetLabel(L.LIST_CAP:format(U.Coins(ns.BuyCap() * 10000)))
 			end
 		end, 3)
 	end, L.LIST_CAP_DESC)
-	window.cap:SetPoint("LEFT", window.autoBuy, "RIGHT", 6, 0)
-	window:HookScript("OnHide", function() names:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end)
-	window:HookScript("OnShow", function(self)
+	self.cap:SetPoint("LEFT", self.autoBuy, "RIGHT", 6, 0)
+	self:HookScript("OnHide", function() names:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end)
+	self:HookScript("OnShow", function()
 		names:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 		local pad = U.UsingPad and U.UsingPad()
 		self.intro:SetText(pad and L.LIST_INTRO_PAD or L.LIST_INTRO)
@@ -209,11 +199,27 @@ local function Create()
 		self.cap:SetShown(ns.AutoBuy())
 		self.search:SetShown(ns.AtAuction())
 		list.offset = 0
-		FitList()
-		self:SetScale(Skin.FitScale(self))
 		Gather()
 	end)
-	Skin.Get(window):Layout()
+end
+
+-- The list from under the intro (as many lines as its words take) to over the note and the switches; the rows fitted.
+local function Layout(self, width, height)
+	local margin = self.margin
+	local wide = width - margin * 2
+	self.intro:SetWidth(wide - (Skin.GameWindows and Skin.GameWindows() and 20 or 0))
+	self.provNote:SetWidth(wide)
+	local top = self:GetTop() and self.intro:GetBottom() and (self:GetTop() - self.intro:GetBottom() + 10) or (margin + 74)
+	list:Resize(wide, height - top - (margin + 64) - (self.provNote:IsShown() and 34 or 0))
+end
+
+local function Create()
+	window = Skin.Window({ name = "WandererAuctionShoppingList", title = L.SHOPPING, settings = "ext:auction",
+		point = { "CENTER", UIParent, "CENTER", 260, 60 }, save = "auctionShoppingPos",
+		-- (the least grows with the words: 0 at the usual size)
+		key = "shoppingList", width = WIDTH, height = HEIGHT, maxWidth = 900, maxHeight = 1000,
+		minWidth = 440 + (ns.ChipRowHeight() - 38) * 8, minHeight = 340 + (ns.ChipRowHeight() - 38) * 6,
+		Build = Build, Layout = Layout })
 end
 
 function ns.ToggleList()

@@ -53,6 +53,7 @@ local function State(entry)
 	return L.CHIP_ON_SALE, "grey"
 end
 
+
 local function Draw()
 	if not (list and list:IsVisible()) then return end
 	local offset = list:Clamp(#rows)
@@ -161,25 +162,33 @@ local function Click(entry)
 end
 
 local function Build(page)
-	local intro = Skin.Text(page, "GameTooltipText", "soft")
-	intro:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -8)
-	intro:SetText(L.SHOPPING_INTRO)
 	detail.search = Skin.Button(page, L.SEARCH_ALL, Search, "main", 140)
 	detail.search:SetHeight(32)
 	detail.search:SetPoint("TOPRIGHT")
-	list = Skin.Table(page, {
-		nameTitle = L.COL_ITEM,
-		width = 1040, rows = 24, onClick = Click, onDraw = Draw,
+	-- (up to the button, in two lines when the room is short)
+	local intro = Skin.Text(page, "GameTooltipText", "soft")
+	intro:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -2)
+	intro:SetPoint("RIGHT", detail.search, "LEFT", -16, 0)
+	intro:SetHeight(32)
+	intro:SetJustifyH("LEFT")
+	intro:SetText(L.SHOPPING_INTRO)
+	-- (the first to leave when the room is short: its note, the most it gives, the count carried; the one that
+	-- takes the room spare when it is wide: its note)
+	local spec = {
+		nameTitle = L.COL_ITEM, rowHeight = ns.ChipRowHeight(),
+		width = 992, rows = 12, most = 60, onClick = Click, onDraw = Draw,
 		columns = {
-			{ key = "what", title = L.COL_FOR, width = 210, justify = "LEFT" },
-			{ key = "have", title = L.COL_CARRIED, width = 90 },
-			{ key = "max", title = L.COL_MAX, width = 110 },
+			{ key = "what", title = L.COL_FOR, width = 210, justify = "LEFT", drop = 3, grow = 1 },
+			{ key = "have", title = L.COL_CARRIED, width = 90, drop = 1 },
+			{ key = "max", title = L.COL_MAX, width = 110, drop = 2 },
 			{ key = "best", title = L.COL_BEST, width = 120 },
 		},
-	})
+	}
+	list = Skin.Table(page, spec)
+	ns.CapChips(list, spec)
 	list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -44)
 	list:SetPoint("RIGHT", page, "RIGHT", 0, 0)
-	function page:Fit(height) list:Fit(height - 44) end
+	function page:Fit(height, width) list:Resize(width, height - 44) end
 	page:HookScript("OnHide", LetGo)
 	Skin.Waiting(list.empty)
 	list.empty:SetText(EmptyWords())

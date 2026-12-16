@@ -23,8 +23,9 @@ local SCAN_EVERY = 15 * 60 -- seconds between two looks at the whole auction hou
 local BATCH = 400 -- auctions read at a time
 local LOAD_WAIT, LOAD_STEP = 30, 2 -- seconds the items the game did not know yet are waited for, asked again every
 local ARMOR_CLASS, WEAPON_CLASS = 4, 2
-local CARD_W, CARD_H, CARD_GAP = 196, 42, 6 -- a place of the sheet
-local DOLL_W = 640 -- the sheet's width (two columns, the model between them)
+local CARD_W, CARD_H, CARD_GAP = 196, 42, 6 -- a place of the sheet (CARD_W: at the first size; wider with the room)
+local DOLL_W, SIDE_LEAST = 640, 270 -- the sheet's width at first (two columns, the model between them), the least of the piece chosen beside it
+local SHEET_LEAST, SHEET_MOST, SHEET_TOP = 556, 960, 86 -- the sheet's width within these; where it begins under the filters
 local OTHERS_MOST = 6 -- other choices listed for a place (more of them: a page of them, the last line to the next page)
 local VALUE_FLOOR = 0.5 -- the best value: only among pieces bringing at least this share of the biggest gain
 local LEAST_GAIN = 0.5 -- percent: under it, as good as what you wear (Wanderer's own threshold)
@@ -763,7 +764,7 @@ local function Build(built)
 	-- The sheet: two columns of places, your character between them, the hands below.
 	-- (no ground of its own: the game wipes what is drawn under a model, its frame would show as a box)
 	local doll = CreateFrame("Frame", nil, page)
-	doll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -86)
+	doll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -SHEET_TOP)
 	doll:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
 	doll:SetWidth(DOLL_W)
 	local ok, made = pcall(CreateFrame, "DressUpModel", nil, doll)
@@ -774,18 +775,13 @@ local function Build(built)
 		local share = rawget(Skin, "ShareModel")
 		if share then share(model, page:GetParent()) end
 		model:SetPoint("TOPLEFT", doll, "TOPLEFT", CARD_W + 20, -10)
-		model:SetPoint("BOTTOMRIGHT", doll, "BOTTOMRIGHT", -(CARD_W + 20), CARD_H + 24)
+		model:SetPoint("BOTTOMRIGHT", doll, "BOTTOMRIGHT", -(CARD_W + 20), CARD_H + 24) -- (and from the room: Fit)
 	end
-	for index, place in ipairs(LEFT) do
-		Card(doll, place, false):SetPoint("TOPLEFT", doll, "TOPLEFT", 8, -8 - (index - 1) * (CARD_H + CARD_GAP))
-	end
-	for index, place in ipairs(RIGHT) do
-		Card(doll, place, true):SetPoint("TOPRIGHT", doll, "TOPRIGHT", -8, -8 - (index - 1) * (CARD_H + CARD_GAP))
-	end
-	local bottomWidth = #BOTTOM * CARD_W + (#BOTTOM - 1) * CARD_GAP
-	for index, place in ipairs(BOTTOM) do
-		Card(doll, place, false):SetPoint("BOTTOMLEFT", doll, "BOTTOM", -bottomWidth / 2 + (index - 1) * (CARD_W + CARD_GAP), 8)
-	end
+	-- (the cards are placed from the room: Fit)
+	detail.doll, detail.sheet = doll, { left = {}, right = {}, bottom = {} }
+	for _, place in ipairs(LEFT) do table.insert(detail.sheet.left, Card(doll, place, false)) end
+	for _, place in ipairs(RIGHT) do table.insert(detail.sheet.right, Card(doll, place, true)) end
+	for _, place in ipairs(BOTTOM) do table.insert(detail.sheet.bottom, Card(doll, place, false)) end
 	-- On the right: the place chosen, its piece, the other choices.
 	local side = Skin.Panel(page)
 	side:SetPoint("TOPLEFT", doll, "TOPRIGHT", ns.GAP, 0)
@@ -811,10 +807,14 @@ local function Build(built)
 		Dress(pick.link)
 	end)
 	detail.icon:SetScript("OnLeave", function(self) Skin.HideTip(self) Dress(nil) end)
+	-- (beside its square, up to the panel's edge, two lines at most: the whole is in the square's tooltip)
 	detail.name = W.Skin.CreateText(inner, "GameFontNormalLarge")
-	detail.name:SetPoint("LEFT", detail.icon, "RIGHT", 10, 0)
-	detail.name:SetPoint("RIGHT", inner, "RIGHT", 0, 0)
+	detail.name:SetPoint("TOPLEFT", detail.icon, "TOPRIGHT", 10, 0)
+	detail.name:SetPoint("TOPRIGHT", inner, "TOPRIGHT", 0, 0)
+	detail.name:SetHeight(40)
 	detail.name:SetJustifyH("LEFT")
+	detail.name:SetJustifyV("MIDDLE")
+	if detail.name.SetMaxLines then detail.name:SetMaxLines(2) end
 	local function Line(anchor, label, big, gap)
 		local line = Skin.SummaryLine(inner, anchor, label, big)
 		line:ClearAllPoints()
@@ -875,11 +875,51 @@ local function Build(built)
 	detail.buy:SetHeight(36)
 	detail.buy:SetPoint("BOTTOMRIGHT")
 	local how = Skin.Text(inner, "GameTooltipTextSmall", "muted")
-	how:SetPoint("BOTTOMLEFT", inner, "BOTTOMLEFT", 0, 0)
-	how:SetPoint("RIGHT", detail.buy, "LEFT", -12, 0)
 	how:SetJustifyH("LEFT")
 	how:SetText(L.GEAR_HOW)
-	function page:Fit() end
+	-- The sheet takes a little over half, the piece chosen what is left; the cards spread over the height, and take
+	-- the width the sheet gives them.
+	function page:Fit(height, width)
+		local sheetWidth = math.max(SHEET_LEAST, math.min(SHEET_MOST, math.floor(width * 0.645), width - ns.GAP - SIDE_LEAST))
+		detail.doll:SetWidth(sheetWidth)
+		local cardWidth = math.max(190, math.min(280, CARD_W + math.floor((sheetWidth - DOLL_W) * 0.35)))
+		local room = height - SHEET_TOP
+		-- (the right column, the longest, from the top to just over the weapons)
+		local gap = math.max(CARD_GAP, math.min(30, math.floor((room - 8 - CARD_H - 10 - 8 - #RIGHT * CARD_H) / (#RIGHT - 1))))
+		local function Size(card, wide)
+			card:SetSize(wide, CARD_H)
+			card.title:SetWidth(wide - CARD_H - 8)
+			card.sub:SetWidth(wide - CARD_H - 8)
+			card:ClearAllPoints()
+		end
+		for index, card in ipairs(detail.sheet.left) do
+			Size(card, cardWidth)
+			card:SetPoint("TOPLEFT", detail.doll, "TOPLEFT", 8, -8 - (index - 1) * (CARD_H + gap))
+		end
+		for index, card in ipairs(detail.sheet.right) do
+			Size(card, cardWidth)
+			card:SetPoint("TOPRIGHT", detail.doll, "TOPRIGHT", -8, -8 - (index - 1) * (CARD_H + gap))
+		end
+		local bottomCard = math.min(cardWidth, math.floor((sheetWidth - 16 - (#BOTTOM - 1) * CARD_GAP) / #BOTTOM))
+		local bottomWidth = #BOTTOM * bottomCard + (#BOTTOM - 1) * CARD_GAP
+		for index, card in ipairs(detail.sheet.bottom) do
+			Size(card, bottomCard)
+			card:SetPoint("BOTTOMLEFT", detail.doll, "BOTTOM", -bottomWidth / 2 + (index - 1) * (bottomCard + CARD_GAP), 8)
+		end
+		if model then
+			model:SetPoint("TOPLEFT", detail.doll, "TOPLEFT", cardWidth + 20, -10)
+			model:SetPoint("BOTTOMRIGHT", detail.doll, "BOTTOMRIGHT", -(cardWidth + 20), CARD_H + 24)
+		end
+		-- (the words how it is done: beside the button, or above it when the panel is narrow)
+		how:ClearAllPoints()
+		if width - sheetWidth - ns.GAP - 28 >= 340 then
+			how:SetPoint("BOTTOMLEFT", inner, "BOTTOMLEFT", 0, 0)
+			how:SetPoint("RIGHT", detail.buy, "LEFT", -12, 0)
+		else
+			how:SetPoint("BOTTOMLEFT", inner, "BOTTOMLEFT", 0, 44)
+			how:SetPoint("RIGHT", inner, "RIGHT", 0, 0)
+		end
+	end
 	Load()
 end
 

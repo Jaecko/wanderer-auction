@@ -122,7 +122,8 @@ ns.FollowCancel = function(entry) return Cancel(entry) end -- (tests)
 -- Taking back what is cheaper elsewhere, in a queue card (as selling everything): one cancel per click, its
 -- deposit said first. Only an auction worth it is offered: reposted at the cheapest price now, it would bring
 -- more than a merchant gives by more than the deposit lost. Never by itself.
-local CARD_WIDTH = 380
+local CARD_WIDTH = 380 -- (narrower in a narrow window: Fit)
+local cardWidth = CARD_WIDTH
 
 -- What taking it back costs and brings: { lowest, cost, gain }, or nil when not worth it.
 local function Worth(entry)
@@ -212,7 +213,7 @@ function TakeBack(on)
 	takeBack.on = on and true or false
 	if takeBack.on then takeBack.aside, takeBack.done, takeBack.at = {}, 0, nil end
 	detail.takeBack:SetShown(takeBack.on)
-	list:SetPoint("RIGHT", detail.page, "RIGHT", takeBack.on and -(CARD_WIDTH + ns.GAP) or 0, 0)
+	if detail.width then detail.page:Fit(detail.page:GetHeight(), detail.width) end
 	UpdateTakeBack()
 	Draw()
 end
@@ -220,7 +221,7 @@ ns.TakeBack = function(on) TakeBack(on) end -- (tests)
 
 local function BuildTakeBack(page)
 	local card = Skin.Panel(page)
-	card:SetWidth(CARD_WIDTH)
+	card:SetWidth(cardWidth)
 	card:SetHeight(270)
 	card:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -46)
 	card:Hide()
@@ -257,7 +258,7 @@ local function BuildTakeBack(page)
 	-- How far, the button, the quiet choices.
 	card.bar = Skin.ProgressLine(card, 3)
 	card.bar:SetPoint("TOPLEFT", card.next, "BOTTOMLEFT", 0, -12)
-	card.bar:SetWidth(CARD_WIDTH - pad * 2 - 90)
+	card.bar:SetPoint("RIGHT", card, "RIGHT", -(pad + 90), 0)
 	card.progress = Skin.Text(card, "GameTooltipTextSmall", "muted")
 	card.progress:SetPoint("LEFT", card.bar, "RIGHT", 10, 0)
 	card.cancel = Skin.Button(card, L.TAKE_BACK_NONE, CancelNext, "main")
@@ -494,21 +495,50 @@ local function Build(page)
 	detail.ledger = Skin.SmallButton(page, L.LEDGER_BUTTON, function() ns.LedgerReport() end, L.LEDGER_BUTTON_DESC)
 	detail.ledger:SetPoint("RIGHT", detail.takeBackButton, "LEFT", -6, 0)
 	detail.summary = Skin.Text(page, "GameTooltipTextSmall", "soft")
+	-- (between the filters and the buttons, in two lines when the room is short)
+	detail.summary:SetPoint("LEFT", detail.filters, "RIGHT", 16, 0)
 	detail.summary:SetPoint("RIGHT", detail.ledger, "LEFT", -16, 0)
-	list = Skin.Table(page, {
-		nameTitle = L.COL_ITEM,
-		width = 1040, rows = 26, action = 150, onClick = function() end, onDraw = Draw,
+	detail.summary:SetHeight(42)
+	detail.summary:SetJustifyH("RIGHT")
+	local spec = {
+		nameTitle = L.COL_ITEM, rowHeight = ns.ChipRowHeight(),
+		width = 992, rows = 12, most = 60, nameLeast = 120, action = 150, onClick = function() end, onDraw = Draw,
+		-- (the first to leave when the room is short: the kind, then the time, the count, last the price)
 		columns = {
-			{ key = "kind", title = L.COL_KIND, width = 110, justify = "LEFT" },
-			{ key = "qty", title = L.COL_QTY, width = 50 },
-			{ key = "price", title = L.COL_PRICE, width = 130 },
-			{ key = "left", title = L.COL_TIME, width = 110 },
+			{ key = "kind", title = L.COL_KIND, width = 110, justify = "LEFT", drop = 4 },
+			{ key = "qty", title = L.COL_QTY, width = 50, drop = 2 },
+			{ key = "price", title = L.COL_PRICE, width = 130, drop = 1 },
+			{ key = "left", title = L.COL_TIME, width = 110, drop = 3 },
 		},
-	})
+	}
+	list = Skin.Table(page, spec)
+	ns.CapChips(list, spec)
 	list:SetPoint("TOPLEFT", detail.filters, "BOTTOMLEFT", 0, -14)
 	list:SetPoint("RIGHT", page, "RIGHT", 0, 0)
 	-- (the cancel rule, which only matters once: under the page's "Help")
-	function page:Fit(height) list:Fit(height - 46) end
+	function page:Fit(height, width)
+		detail.width = width
+		cardWidth = math.max(300, math.min(CARD_WIDTH, math.floor(width * 0.36)))
+		detail.takeBack:SetWidth(cardWidth)
+		-- (the sales told between the filters and the buttons; under the filters when the room is short, the table lower then)
+		local narrow = width < 960
+		detail.summary:ClearAllPoints()
+		if narrow then
+			detail.summary:SetPoint("TOPLEFT", detail.filters, "BOTTOMLEFT", 2, -5)
+			detail.summary:SetWidth(width - 2)
+			detail.summary:SetHeight(14)
+			detail.summary:SetJustifyH("LEFT")
+		else
+			detail.summary:SetPoint("LEFT", detail.filters, "RIGHT", 16, 0)
+			detail.summary:SetPoint("RIGHT", detail.ledger, "LEFT", -16, 0)
+			detail.summary:SetHeight(30)
+			detail.summary:SetJustifyH("RIGHT")
+		end
+		list:SetPoint("TOPLEFT", detail.filters, "BOTTOMLEFT", 0, narrow and -26 or -14)
+		-- (the card beside it, or the whole width)
+		list:SetPoint("RIGHT", page, "RIGHT", takeBack.on and -(cardWidth + ns.GAP) or 0, 0)
+		list:Resize(width - (takeBack.on and cardWidth + ns.GAP or 0), height - 46 - (narrow and 12 or 0))
+	end
 	BuildTakeBack(page)
 end
 

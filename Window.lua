@@ -15,8 +15,36 @@ local U = W and W.Util
 local Skin = W and W.Skin
 
 ns.WIDTH, ns.HEIGHT = 1040, 660 -- at first; then as you leave it
-local MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT = 1040, 640, 1700, 1150
+local MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT = 900, 660, 1700, 780
 ns.GAP = 20 -- between a table and what is chosen
+
+-- A row of a table with a chip under its name: the name's line and the chip, as tall as the words in use make them
+-- (38 at the usual size).
+local probe
+function ns.ChipRowHeight()
+	probe = probe or Skin.Text(UIParent, "GameTooltipText", "text")
+	probe:SetText("0")
+	probe:Hide()
+	-- (the name's line grows, and the chip under it with the lift the table gives a name: a little more than twice as fast)
+	return 38 + math.max(0, math.ceil((U.Measure(probe, "GetStringHeight", 14) - 14) * 2.5))
+end
+
+-- A chip is never wider than the room its row's name has: too long for it, it leaves, as a column does (a table made
+-- with Skin.Table(parent, spec): its spec given again here, to read which columns are gone).
+function ns.CapChips(list, spec)
+	list:EachRow(function(row)
+		local set = row.chip.Set
+		function row.chip:Set(text, tone)
+			set(self, text, tone)
+			if not text then return end
+			local room = (list:GetWidth() or 0) - 10 - (spec.icon == false and 6 or (spec.rowHeight or Skin.ROW.normal) + 6) - (spec.action and spec.action + 10 or 0)
+			for _, column in ipairs(spec.columns) do
+				if not column.gone then room = room - (column.wide or column.width) - 10 end
+			end
+			if (self:GetWidth() or 0) > room - 10 then self:Hide() end
+		end
+	end)
+end
 
 -- The game's auction house functions, looked up when used.
 -- (a debug session on: each one written down with its answer, see Debug.lua)
@@ -174,17 +202,12 @@ end
 
 -- The window ----------------------------------------------------------------------------------------
 
-function Create()
-	window = W.Skin.CreateWindow("WandererAuctionWindow", "MEDIUM") -- (not "WandererAuction": the prices shared with the other addons)
-	-- No sound of its own: it opens and closes with the auction house, whose own window (kept shown, aside)
-	-- already plays the game's auction sounds; its cross plays none either.
-	window.wandererSounds = true
-	W.Skin.Dress(window, { "TOPLEFT", UIParent, "TOPLEFT", 24, -110 }, "auctionPos")
-	local saved = ns.Settings() and ns.Settings().size
-	window:SetSize(Skin.Within(saved and saved[1] or ns.WIDTH, MIN_WIDTH, MAX_WIDTH), Skin.Within(saved and saved[2] or ns.HEIGHT, MIN_HEIGHT, MAX_HEIGHT))
-	local _, _, margin = Skin.Header(window, "Wanderer", L.WINDOW_TITLE, { margin = 10, settings = "ext:auction" }, "GameFontNormalLarge")
+local function Build(self)
+	local margin = self.margin
+	-- (a title is one line, whatever the room)
+	if self.title.SetWordWrap then self.title:SetWordWrap(false) end
 	-- Your money, and the game's own window, on the right (the page's "?", the cog and the cross after them).
-	local game = W.Skin.SmallButton(window, L.GAME_WINDOW, function()
+	local game = Skin.SmallButton(self, L.GAME_WINDOW, function()
 		Skin.Play("click")
 		Choose(false)
 		ns.UseGame()
@@ -192,72 +215,77 @@ function Create()
 	-- (the game look: the heading in the game's bar; the button level with the cog, left of the page's "?" (18)
 	-- by it; the tabs under that line, all higher by the title's room)
 	local gameLook = Skin.GameWindows and Skin.GameWindows()
-	local cog = gameLook and window.cog
+	local cog = gameLook and self.cog
 	if cog then game:SetPoint("RIGHT", cog, "LEFT", -(2 + 18 + 6), 0)
-	else game:SetPoint("TOPRIGHT", window, "TOPRIGHT", -(margin + 54), -margin + 2) end
-	money = Skin.Text(window, "GameTooltipText", "soft")
+	else game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(margin + 54), -margin + 2) end
+	money = Skin.Text(self, "GameTooltipText", "soft")
 	money:SetPoint("RIGHT", game, "LEFT", -18, 0)
 	-- The tabs, in a row, the one shown underlined.
-	local rule = Skin.Rule(window)
-	rule:SetPoint("TOPLEFT", window, "TOPLEFT", margin, -(margin + (gameLook and 44 or 68)))
-	rule:SetPoint("RIGHT", window, "RIGHT", -margin, 0)
+	local rule = Skin.Rule(self)
+	-- (under the title, whatever the size of the words: 35 under it as it stands at the usual size)
+	if gameLook then rule:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -(margin + 44))
+	else rule:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -35) end
+	rule:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
 	local list = {}
 	for _, name in ipairs(order) do list[#list + 1] = { name, pages[name].label } end
-	window.tabs = Skin.Tabs(window, list, function(name) ns.ShowPage(name) end)
-	window.tabs:SetPoint("BOTTOMLEFT", rule, "TOPLEFT", 0, 0)
+	self.tabs = Skin.Tabs(self, list, function(name) ns.ShowPage(name) end)
+	self.tabs:SetPoint("BOTTOMLEFT", rule, "TOPLEFT", 0, 0)
 	for _, name in ipairs(order) do
 		local page = pages[name]
-		page.frame = CreateFrame("Frame", nil, window)
+		page.frame = CreateFrame("Frame", nil, self)
 		page.frame:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -14)
-		page.frame:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -margin, margin)
+		page.frame:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -margin, margin)
 		page.build(page.frame)
 		-- What can be done on this page: the heading's "?" (the suite's one place for help), shown with its page.
 		if page.help then
-			page.helpLink = Skin.Help(window, page.help, "HEADING")
+			page.helpLink = Skin.Help(self, page.help, "HEADING")
 			page.helpLink:Hide()
 			if page.helpPad then
-				page.helpLink:HookScript("OnEnter", function(self)
-					if U.UsingPad and U.UsingPad() then Skin.ShowTip(self, page.helpPad, "ANCHOR_BOTTOM") end
+				page.helpLink:HookScript("OnEnter", function(link)
+					if U.UsingPad and U.UsingPad() then Skin.ShowTip(link, page.helpPad, "ANCHOR_BOTTOM") end
 				end)
 			end
 		end
 	end
 	-- Keys: the page's, while the pointer is over the window (never a key taken from the game by surprise).
-	window:SetScript("OnKeyDown", function(self, key) ns.OnKey(self, key) end)
-	-- Its corner: dragged, the window grows or shrinks, each page's table with it (page.frame.Fit); its size kept.
-	local function Fit()
-		for _, page in pairs(pages) do
-			local height = page.frame:GetHeight()
-			if page.frame.Fit and height and height > 0 then page.frame:Fit(height) end
-		end
-	end
-	Skin.Resizable(window, {
-		minWidth = MIN_WIDTH, minHeight = MIN_HEIGHT, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
-		onResized = function(width, height)
-			W.ChangeEverywhere(function() if ns.Settings() then ns.Settings().size = { width, height } end end)
-		end,
-	})
-	window:HookScript("OnSizeChanged", function()
-		local skin = Skin.Get(window)
-		if skin then skin:Layout() end
-		Fit()
-	end)
-	Fit()
-	window:HookScript("OnShow", function(self)
-		Fit()
-		self:SetScale(W.Skin.FitScale(self))
+	self:SetScript("OnKeyDown", function(shown, key) ns.OnKey(shown, key) end)
+	self:HookScript("OnShow", function()
 		ns.ShowMoney()
 		ns.ShowPage(current)
 		ns.Keys(true)
 	end)
 	-- Closed by hand (its cross, Escape): the auction house with it, as the game's window does (not when
 	-- the whole interface is hidden, Alt+Z: it is still shown then).
-	window:HookScript("OnHide", function(self)
+	self:HookScript("OnHide", function(hidden)
 		ns.Keys(false)
-		if switching or self:IsShown() or not atAuction or mode ~= "wanderer" then return end
+		if switching or hidden:IsShown() or not atAuction or mode ~= "wanderer" then return end
 		U.Safe(ns.AH.CloseAuctionHouse)
 	end)
-	W.Skin.Get(window):Layout()
+end
+
+-- Each page's tables and panes take the room the window gives (page.frame:Fit(height, width)).
+local function Layout(self, width)
+	for _, page in pairs(pages) do
+		local height = page.frame:GetHeight()
+		if page.frame.Fit and height and height > 0 then page.frame:Fit(height, width - 2 * self.margin) end
+	end
+end
+
+function Create()
+	-- (not "WandererAuction": the prices shared with the other addons)
+	-- No sound of its own: it opens and closes with the auction house, whose own window (kept shown, aside)
+	-- already plays the game's auction sounds; its cross plays none either.
+	window = Skin.Window({ name = "WandererAuctionWindow", title = L.WINDOW_TITLE, titleFont = "GameFontNormalLarge", margin = 10,
+		settings = "ext:auction", point = { "TOPLEFT", UIParent, "TOPLEFT", 24, -110 }, save = "auctionPos", key = "auction", sounds = false,
+		-- (the least grows with the words: 0 at the usual size, 10 at the greatest the player may choose)
+		width = ns.WIDTH, height = ns.HEIGHT, minWidth = MIN_WIDTH + (ns.ChipRowHeight() - 38) * 5, minHeight = MIN_HEIGHT + (ns.ChipRowHeight() - 38) * 4,
+		maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
+		-- (the size it was left at, kept with the other settings of Auction)
+		size = {
+			get = function() return ns.Settings() and ns.Settings().size end,
+			set = function(width, height) W.ChangeEverywhere(function() if ns.Settings() then ns.Settings().size = { width, height } end end) end,
+		},
+		Build = Build, Layout = Layout })
 end
 
 -- Keys ------------------------------------------------------------------------------------------------------
@@ -553,7 +581,7 @@ ns.Listen("PLAYER_REGEN_ENABLED", function() ns.Keys(true) end)
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- An older Wanderer: said once, nothing taken.
-	if (W.API or 1) < 29 then return W.Print(L.NEEDS_WANDERER) end
+	if (W.API or 1) < 31 then return W.Print(L.NEEDS_WANDERER) end
 	-- A character let go in Wanderer (its characters window): its shopping list and buying let go here too.
 	W.OnCharacterForgotten(function(key)
 		local characters = ns.DB().characters
