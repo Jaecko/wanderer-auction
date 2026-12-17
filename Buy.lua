@@ -1367,19 +1367,24 @@ end
 
 -- From the shopping list: this item, chosen at once (its auctions looked at).
 -- want ({ link, buyout }, from Gear): the auction of that very piece (its variant, its price) chosen once they come.
-function ns.BuyItem(id, name, want)
+-- An item's key at the auction house: with its link, its level and suffix ("of the Bear": the game files each
+-- variant under its own key).
+function ns.ItemKeyOf(id, link)
 	local key
-	if want and want.link then
-		-- (its level and suffix, "of the Bear": the game files each variant under its own key)
-		local text = want.link:match("item:([%-%d:]+)")
+	if type(link) == "string" then
+		local text = link:match("item:([%-%d:]+)")
 		local suffix, count = nil, 0
 		for part in (text and text .. ":" or ""):gmatch("([^:]*):") do
 			count = count + 1
 			if count == 7 then suffix = tonumber(part) end
 		end
-		key = Safe(AH.MakeItemKey, id, Clean(Safe(C_Item and C_Item.GetDetailedItemLevelInfo, want.link)) or 0, suffix or 0)
+		key = Safe(AH.MakeItemKey, id, Clean(Safe(C_Item and C_Item.GetDetailedItemLevelInfo, link)) or 0, suffix or 0)
 	end
-	key = key or Safe(AH.MakeItemKey, id)
+	return key or Safe(AH.MakeItemKey, id)
+end
+
+function ns.BuyItem(id, name, want)
+	local key = ns.ItemKeyOf(id, want and want.link)
 	if not key then return ns.SearchFor(name) end
 	ns.Open("buy")
 	if box then

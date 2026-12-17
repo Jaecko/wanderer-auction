@@ -21,6 +21,7 @@ local AH = ns.AH
 
 local SCAN_EVERY = 15 * 60 -- seconds between two looks at the whole auction house (the game's rule)
 local BATCH = 400 -- auctions read at a time
+local WEIGH_WAIT, WEIGH_STEP = 45, 2 -- seconds the pieces the game has not told enough of yet are waited for before the result
 local LOAD_WAIT, LOAD_STEP = 30, 2 -- seconds the items the game did not know yet are waited for, asked again every
 local ARMOR_CLASS, WEAPON_CLASS = 4, 2
 local CARD_W, CARD_H, CARD_GAP = 196, 42, 6 -- a place of the sheet (CARD_W: at the first size; wider with the room)
@@ -145,7 +146,8 @@ local function Restore()
 			scan.byLink[link] = { link = link, id = tonumber(id), buyout = tonumber(buyout), offers = tonumber(offers), better = true }
 		end
 	end
-	scan.at, scan.partial, scan.state = kept.at, kept.partial, "done"
+	scan.at, scan.partial, scan.state = kept.at, kept.partial, "weighing"
+	scan.weighingSince, scan.weighStart = GetTime(), nil
 end
 ns.GearRestore = Restore -- (tests)
 ns.GearSave = Save
@@ -157,9 +159,10 @@ local function Finish(partial)
 	for _, index in ipairs(late) do
 		if Clean(select(18, Safe(AH.GetReplicateItemInfo, index))) then Take(index) end
 	end
-	scan.state, scan.at, scan.partial = "done", time(), partial and math.floor(scan.read / math.max(scan.total, 1) * 100) or nil
-	Judge()
-	Save()
+	-- (then weighed until every piece is known, or the wait is over: one result, never one that changes after)
+	scan.state, scan.at, scan.partial = "weighing", time(), partial and math.floor(scan.read / math.max(scan.total, 1) * 100) or nil
+	scan.weighingSince, scan.weighStart = GetTime(), nil
+	ns.GearWeigh()
 end
 
 -- The items the game did not know yet: those it knows now taken, the others asked again, a little at a time, until
@@ -190,7 +193,7 @@ local function ReadFrom(start)
 	if Draw then Draw() end
 	if scan.read >= scan.total then
 		if scan.pending[1] then
-			scan.state, scan.loadingSince = "loading", GetTime()
+			scan.state, scan.loadingSince, scan.loadStart = "loading", GetTime(), #scan.pending
 			C_Timer.After(LOAD_STEP, ns.GearWaitItems)
 		else
 			Finish()
@@ -199,6 +202,13 @@ local function ReadFrom(start)
 	end
 	C_Timer.After(0.01, function() ReadFrom(scan.read) end)
 end
+
+-- A look under way: asked, read, items waited for, weighed. The sheet waits for the end (one result).
+local function Busy()
+	local state = scan.state
+	return state == "asking" or state == "reading" or state == "loading" or state == "weighing"
+end
+ns.GearBusy = Busy
 
 -- The game's answer. It is sent again and again while the game loads the items of a look: only the first one
 -- counts. Ours (a click): read. One another addon asked (Auctionator's full scan): read once, only while nothing
@@ -214,7 +224,7 @@ end
 
 -- The look asked (a click): once every quarter of an hour, said when it is too soon.
 local function Scan()
-	if scan.state == "asking" or scan.state == "reading" or scan.state == "loading" then return end
+	if Busy() then return end
 	if not (ns.AtAuction() and AH.ReplicateItems) then return end
 	local wait = NextScanIn()
 	-- (Shift held: tried all the same; the game itself says no by not answering, said after a minute)
@@ -272,6 +282,10 @@ function Judge()
 			judged[#judged + 1] = found
 		end
 	end
+	if scan.state == "weighing" then
+		scan.weighStart = math.max(scan.weighStart or 0, unknowns)
+		if unknowns == 0 or GetTime() - (scan.weighingSince or 0) >= WEIGH_WAIT then scan.state = "done" end
+	end
 	if scan.at then Save() end
 	-- What your bags already hold, worth as much (never suggested to buy what you own better).
 	inBags = {}
@@ -284,6 +298,13 @@ function Judge()
 	if Draw then Draw() end
 end
 ns.GearJudge = function() Judge() return judged end -- (tests)
+
+-- Weighed again every two seconds while the game tells the pieces it did not know (Wanderer asks them), until done.
+function ns.GearWeigh()
+	if scan.state ~= "weighing" then return end
+	Judge()
+	if scan.state == "weighing" then C_Timer.After(WEIGH_STEP, ns.GearWeigh) end
+end
 ns.GearJudged = function() return judged end
 
 local function Worn(place) return Clean(Safe(GetInventoryItemLink, "player", place.slot)) end
@@ -446,15 +467,6 @@ local function Same(a, b)
 end
 ns.GearSame = Same -- (tests)
 
--- The piece opened on the Buy tab, its auction already chosen (the same variant, "of the Bear", at the same price):
--- one click on Buy there, the question shows the price. Bought, it leaves the sheet.
-local function Buy(piece)
-	if not piece or not ns.AtAuction() then return end
-	bidding = piece
-	ns.BuyItem(piece.id, piece.name, { link = piece.link, buyout = piece.buyout })
-end
-ns.GearBuy = Buy -- (tests)
-
 local function Forget(piece)
 	for index, each in ipairs(judged) do
 		if each.link == piece.link then table.remove(judged, index) break end
@@ -462,12 +474,142 @@ local function Forget(piece)
 	scan.byLink[piece.link] = nil
 end
 
+-- Bought here, on this page: a first click looks at the piece's auctions now (the look may be old: sold since, another
+-- price); found, the button shows its price and a second click buys it (the click is your word). Gone: said, and the
+-- piece leaves the sheet. Looked up by its name first, as the Buy tab does: the game says under which keys (level,
+-- "of the Bear") it files the piece, never guessed from its link (a guessed key finds nothing).
+local offer -- { piece, state = "browsing" | "looking" | "ready" | "buying", keys, at, auction, buyout }
+ns.GearOffer = function() return offer end -- (tests)
+
+local function Gone()
+	local piece = offer.piece
+	offer = nil
+	W.Print(L.GEAR_GONE:format(piece.link or piece.name))
+	Forget(piece)
+	if scan.at then Save() end
+	if Draw then Draw() end
+end
+
+-- (no answer from the game: let go, the button back)
+local function Timeout(mine, state)
+	C_Timer.After(10, function()
+		if offer == mine and mine.state == state then
+			offer = nil
+			W.Print(L.GEAR_OFFER_NO_ANSWER)
+			if Draw then Draw() end
+		end
+	end)
+end
+
+local function LookOffer()
+	if not offer or (offer.state ~= "browsing" and offer.state ~= "looking") then return end
+	if not ns.Ready() then offer.waiting = true return end
+	offer.waiting = nil
+	local order = Enum and Enum.AuctionHouseSortOrder
+	local sorts = order and { { sortOrder = order.Price, reverseSort = false } } or {}
+	if offer.state == "browsing" then
+		ns.browsing = "gear"
+		Safe(AH.SendBrowseQuery, { searchString = offer.piece.name or "", sorts = sorts, filters = {}, itemClassFilters = {} })
+	else
+		Safe(AH.SendSearchQuery, offer.keys[offer.at], sorts, true)
+	end
+	Timeout(offer, offer.state)
+end
+ns.Listen("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() if offer and offer.waiting then LookOffer() end end)
+
+-- The name's answer: the keys of this very item (its variants), each looked at in turn.
+local function ReadKeys()
+	if not (offer and offer.state == "browsing" and ns.browsing == "gear") then return end
+	local keys = {}
+	local found = Safe(AH.GetBrowseResults)
+	for _, result in ipairs(type(found) == "table" and found or {}) do
+		local key = result.itemKey
+		if type(key) == "table" and Clean(key.itemID) == offer.piece.id then keys[#keys + 1] = key end
+	end
+	if not keys[1] then
+		-- (the game still has more to send: asked, read when it comes)
+		if Clean(Safe(AH.HasFullBrowseResults)) == false then return Safe(AH.RequestMoreBrowseResults) end
+		return Gone()
+	end
+	offer.keys, offer.at, offer.state = keys, 1, "looking"
+	LookOffer()
+end
+ns.Listen("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", ReadKeys)
+ns.Listen("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", ReadKeys)
+
+local function ReadOffer(key)
+	if not (offer and offer.state == "looking" and type(key) == "table" and Clean(key.itemID) == offer.piece.id) then return end
+	local best
+	local count = Clean(Safe(AH.GetNumItemSearchResults, key)) or 0
+	for index = 1, count do
+		local result = Safe(AH.GetItemSearchResultInfo, key, index)
+		if type(result) == "table" then
+			local id, buyout, link = Clean(result.auctionID), Clean(result.buyoutAmount), Clean(result.itemLink)
+			if id and buyout and buyout > 0 and not Clean(result.containsOwnerItem) and (Clean(result.quantity) or 1) == 1
+				and (type(link) ~= "string" or Same(link, offer.piece.link)) and (not best or buyout < best.buyout) then
+				best = { id = id, buyout = buyout }
+			end
+		end
+	end
+	if not best then
+		if Clean(Safe(AH.HasFullItemSearchResults, key)) == false and count > 0 then return Safe(AH.RequestMoreItemSearchResults, key) end
+		-- (another variant's key next; none left: gone)
+		if offer.at < #offer.keys then
+			offer.at = offer.at + 1
+			return LookOffer()
+		end
+		return Gone()
+	end
+	offer.state, offer.auction, offer.buyout = "ready", best.id, best.buyout
+	-- (its price now, on the sheet too)
+	offer.piece.buyout = best.buyout
+	offer.piece.net = math.max(0, best.buyout - (offer.piece.sell or 0))
+	local kept = scan.byLink[offer.piece.link]
+	if kept then kept.buyout = best.buyout end
+	if Draw then Draw() end
+end
+ns.Listen("ITEM_SEARCH_RESULTS_UPDATED", ReadOffer)
+ns.Listen("ITEM_SEARCH_RESULTS_ADDED", ReadOffer)
+
+local function Buy(piece)
+	if not piece or not ns.AtAuction() then return end
+	-- (the game refused Wanderer's purchases before: its own window, where you buy it)
+	if not ns.BuyDirect(false) then return ns.BuyInGame(piece.id, piece.link, piece.name) end
+	local same = offer and offer.piece.link == piece.link
+	if same and offer.state == "ready" then
+		local mine = offer
+		ns.Click(function()
+			if ns.Purchase("PlaceBid", mine.auction, mine.buyout) then
+				mine.state, bidding, ns.Bought = "buying", piece, piece.link or piece.name
+				ns.Guard(mine, function() return offer == mine and mine.state == "buying" end, function()
+					offer, bidding = nil, nil
+					W.Print(L.BUY_FAILED)
+					if Draw then Draw() end
+				end)
+			else
+				offer = nil
+				ns.BuyInGame(piece.id, piece.link, piece.name)
+			end
+		end)
+		if Draw then Draw() end
+		return
+	end
+	if same or (offer and offer.state == "buying") then return end
+	-- (its name for the search: the game's, the piece's own unknown yet)
+	if not piece.name or piece.name == "?" then piece.name = Clean(Safe(C_Item and C_Item.GetItemNameByID, piece.id)) end
+	if not piece.name then return ns.BuyInGame(piece.id, piece.link, nil) end
+	offer = { piece = piece, state = "browsing" }
+	LookOffer()
+	if Draw then Draw() end
+end
+ns.GearBuy = Buy -- (tests)
+
 -- The piece opened from here, once bought, leaves the sheet.
 ns.Listen("ITEM_PURCHASED", function(itemID)
 	-- (the game names the item: anything else bought meanwhile leaves the sheet as it is; the Buy tab says it)
 	if not bidding or Clean(itemID) ~= bidding.id then return end
 	local piece = bidding
-	bidding = nil
+	bidding, offer = nil, nil
 	Skin.Play("confirm")
 	Forget(piece)
 	if scan.at then Save() end
@@ -493,6 +635,7 @@ local function Status()
 	if scan.state == "asking" then return L.GEAR_ASKING end
 	if scan.state == "reading" then return L.GEAR_READING:format(math.floor(scan.read / math.max(scan.total, 1) * 100)) end
 	if scan.state == "loading" then return L.GEAR_LOADING_COUNT:format(#scan.pending) end
+	if scan.state == "weighing" then return L.GEAR_WEIGHING_COUNT:format(unknowns) end
 	local wait = NextScanIn()
 	if scan.at then
 		local ago = math.floor((time() - scan.at) / 60)
@@ -581,7 +724,12 @@ local function DrawDetail()
 	detail.price.value:SetText(U.Coins(pick.buyout))
 	detail.back.value:SetText(U.Coins(pick.buyout - pick.net))
 	detail.net.value:SetText(U.Coins(pick.net))
-	detail.buy:SetEnabled(ns.AtAuction())
+	-- (the button says where the purchase stands: looked at, its price now, under way)
+	local mine = offer and offer.piece.link == pick.link and offer or nil
+	local state = mine and mine.state
+	detail.buy:SetText((state == "browsing" or state == "looking") and L.GEAR_BUY_LOOKING or state == "ready" and L.GEAR_BUY_PRICE:format(U.Coins(mine.buyout))
+		or state == "buying" and L.GEAR_BUY_BUYING or L.BUY)
+	detail.buy:SetEnabled(ns.AtAuction() and (state == nil or state == "ready"))
 	-- The other choices for this place, the shown one in gold.
 	local all = entry.others or {}
 	local paged = #all > OTHERS_MOST
@@ -613,9 +761,29 @@ local function DrawDetail()
 	end
 end
 
+-- The veil over the whole page while a look is under way: what it does, its step, how far.
+local STEPS = { asking = 1, reading = 2, loading = 3, weighing = 4 }
+local function DrawVeil()
+	local veil = detail.veil
+	if not veil then return end
+	local step = STEPS[scan.state]
+	veil:SetShown(step ~= nil)
+	if not step then return end
+	veil.step:SetText(L.GEAR_STEP:format(step, 4))
+	veil.status:SetText(Status())
+	local share
+	if scan.state == "reading" then share = scan.read / math.max(scan.total, 1)
+	elseif scan.state == "loading" then share = 1 - #scan.pending / math.max(scan.loadStart or 1, 1)
+	elseif scan.state == "weighing" and (scan.weighStart or 0) > 0 then share = 1 - unknowns / scan.weighStart end
+	veil.bar:Wander(share == nil)
+	if share then veil.bar:Set(share) end
+end
+
 function Draw()
 	if not Visible() then return end
-	picks = Picks()
+	DrawVeil()
+	-- (a look under way: nothing shown before its end, the result would change under the eyes)
+	picks = Busy() and {} or Picks()
 	for _, card in ipairs(cards) do DrawCard(card) end
 	detail.status:SetText(Status())
 	-- (one piece a place, as shown: what buying them all would cost; red past the gold you carry)
@@ -625,8 +793,7 @@ function Draw()
 	end
 	detail.total:SetText(count > 0 and L.GEAR_TOTAL:format(count, U.Coins(sum)) or "")
 	detail.total:SetTextColor(Skin.RGB(sum > (Clean(Safe(GetMoney)) or 0) and "bad" or "text"))
-	local busy = scan.state == "asking" or scan.state == "reading" or scan.state == "loading"
-	detail.scan:SetEnabled(not busy and ns.AtAuction())
+	detail.scan:SetEnabled(not Busy() and ns.AtAuction())
 	if detail.spec then detail.spec:Refresh() end
 	if detail.weapons then detail.weapons:Refresh() end
 	if detail.mode then detail.mode:Refresh() end
@@ -920,6 +1087,29 @@ local function Build(built)
 			how:SetPoint("RIGHT", inner, "RIGHT", 0, 0)
 		end
 	end
+	-- The veil of a look under way: over the whole page, its clicks kept (the tabs stay free).
+	local veil = CreateFrame("Frame", nil, page)
+	veil:SetAllPoints(page)
+	veil:SetFrameLevel(page:GetFrameLevel() + 40)
+	veil:EnableMouse(true)
+	veil.shade = veil:CreateTexture(nil, "BACKGROUND")
+	veil.shade:SetAllPoints()
+	veil.shade:SetColorTexture(0, 0, 0, 0.82)
+	veil.title = Skin.Text(veil, "GameFontNormalLarge", "gold")
+	veil.title:SetPoint("BOTTOM", veil, "CENTER", 0, 34)
+	veil.title:SetText(L.GEAR_BUSY)
+	veil.step = Skin.Caps(veil, "")
+	veil.step:SetPoint("BOTTOM", veil.title, "TOP", 0, 8)
+	veil.status = Skin.Text(veil, "GameFontHighlight", "text")
+	veil.status:SetPoint("TOP", veil, "CENTER", 0, 18)
+	veil.bar = Skin.ProgressLine(veil, 4)
+	veil.bar:SetSize(360, 4)
+	veil.bar:SetPoint("CENTER", veil, "CENTER", 0, 26)
+	veil.hint = Skin.Text(veil, "GameTooltipTextSmall", "muted")
+	veil.hint:SetPoint("TOP", veil.status, "BOTTOM", 0, -10)
+	veil.hint:SetText(L.GEAR_BUSY_HINT)
+	veil:Hide()
+	detail.veil = veil
 	Load()
 end
 
@@ -928,11 +1118,11 @@ local function OnShow()
 	if detail.cap then detail.cap:Set(prefs.cap) end
 	Load()
 	Restore()
-	if scan.at then Judge() else Draw() end
+	if scan.state == "weighing" then ns.GearWeigh() elseif scan.at then Judge() else Draw() end
 end
 
 local function Closed()
-	bidding = nil
+	bidding, offer = nil, nil
 	-- (a look under way when the auction house closes: what was read so far kept, said to be part of it; asked
 	-- and not answered yet: let go)
 	if scan.state == "reading" or scan.state == "loading" then
@@ -959,11 +1149,11 @@ ns.AtStart(function()
 	for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "BAG_UPDATE_DELAYED" }) do
 		pcall(events.RegisterEvent, events, event)
 	end
-	local function Again() if scan.at and Visible() then Judge() end end
+	local function Again() if scan.at and not Busy() and Visible() then Judge() end end
 	local later = U.Debounce and U.Debounce(0.5, Again) or function() end
-	-- (the items the game tells come by hundreds after a look: all weighed again every two seconds at most)
-	local slowly = U.Debounce and U.Debounce(2, Again) or later
-	if W.OnComparisonChanged then W.OnComparisonChanged(function() if unknowns > 0 then slowly() else later() end end) end
+	-- (a look under way weighs itself, every two seconds, until its end. Once done the result stays: an item the game
+	-- tells later (one opened, one under the pointer) changes nothing; your way of play or its weights changed, it does)
+	if W.OnComparisonChanged then W.OnComparisonChanged(function() if unknowns == 0 then later() end end) end
 	events:SetScript("OnEvent", function() later() end)
 end)
 
