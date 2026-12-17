@@ -1,11 +1,23 @@
-# Wanderer Auction 1.3.31
+# Wanderer Auction 1.3.36
+
+### Changed
+- Its window opens with Auctionator or TradeSkillMaster loaded too. If it was off only because of them, it is on again; a choice you made yourself is kept.
+- The auction price shows in the tooltips with Auctionator loaded too (an option).
 
 ### Fixed
-- One simple buying panel for everything: a number you can type (or -, +, the wheel, All), the total under it, and one button that says the price and buys on your click. A question only comes when the price went up meanwhile or is over twice the usual one.
-- Several single items: one click for each, the button tells the next price and how many are left; the auctions you are buying are lit in the list.
-- The bid stays out of the way: hidden when no bid is possible, behind a small button otherwise.
-- Good deals and Following buy on one click too, their price being on the button.
-- Buying is back in Wanderer's window: the Buy button and the bid no longer send you to the game's own window. The purchase is sent within your click on Yes, as the game does it; the same for bids, cancels and the confirmation of a sale.
-- A purchase the game refuses is only remembered until the next /reload, and a refused single item no longer stops buying by the quantity.
-- Gear: Buy opens the piece on the Buy tab, its auction already chosen. Only that very piece, once bought, leaves your sheet.
-- Needs Wanderer 1.4.172.
+- Following: your auction is compared with the same suffix only ("of the Bear" is no longer said to be undercut by a cheaper "of the Owl").
+- Sell: one refused sale no longer rounds your prices. They go to whole silver only when the same copper price is refused twice in a row.
+- Gear: the last look at the auction house is no longer lost when the game has not loaded its items yet; they are weighed as soon as it has.
+- Gear: the second ring and the second trinket are weighed against the one you keep, not against the weaker one already replaced.
+- Gear: a piece in your bags no longer hides a better one on sale, and one above your level no longer counts.
+- Gear: nothing is proposed for the off hand beside a two-handed weapon, and the place says why.
+- Buy: with no rarity chosen, legendary items are found too.
+- At a merchant: "+N" clicked twice, or an item listed twice, is bought only once.
+- At the bank: a stack already started is filled before an empty slot is used.
+- Sales book: a canceled lot is no longer taken for the one that sold.
+- Merchant: the shopping list's tab and the button that sells back show beside Wanderer's merchant window.
+- Controller: prices go faster when the cross is held, the good deals page speaks of its buttons, the link back from the game's window is reached.
+
+### New
+- Its windows are resized by their corner (double click: the first size back), each character keeping its own. Their content follows: lists gain rows, columns take the room or give it, texts wrap.
+- Needs Wanderer 1.4.186: an older one is said.
