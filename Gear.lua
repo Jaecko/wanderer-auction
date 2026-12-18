@@ -307,7 +307,8 @@ function ns.GearWeigh()
 end
 ns.GearJudged = function() return judged end
 
-local function Worn(place) return Clean(Safe(GetInventoryItemLink, "player", place.slot)) end
+-- (links: what U.WornLinks gave already, to read it once for many places)
+local function Worn(place, links) return (links or U.WornLinks("player"))[place.slot] end
 
 -- A piece better than another for the same place: more gain; on a place left empty, where all are "new", more worth.
 local function Beats(piece, other)
@@ -341,8 +342,9 @@ local function Picks()
 	local dual = Clean(Safe(_G.CanDualWield)) and true or false
 	-- What is worn at each place, weighed, and all of it.
 	local worn, whole, order = {}, 0, {}
+	local links = U.WornLinks("player")
 	for index, place in ipairs(PLACES) do
-		local link = Worn(place)
+		local link = Worn(place, links)
 		worn[place.key] = link and { kind = GearKind(link), score = W.UpgradeScore and W.UpgradeScore(link) or 0 } or nil
 		whole = whole + (link and worn[place.key].score or 0)
 		order[index] = place
@@ -655,7 +657,7 @@ local dressed, undressing = nil, nil
 local function Load()
 	if not model then return end
 	dressed = nil
-	pcall(function() model:SetUnit("player") end)
+	pcall(model.ShowUnit, model, "player")
 end
 local function Dress(link)
 	if not model or link == dressed then return end
@@ -934,16 +936,14 @@ local function Build(built)
 	doll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -SHEET_TOP)
 	doll:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
 	doll:SetWidth(DOLL_W)
-	local ok, made = pcall(CreateFrame, "DressUpModel", nil, doll)
-	if ok and made then
-		model = made
-		model:SetFrameLevel(doll:GetFrameLevel() + 1)
-		-- (another window in front over the auction house: your character put away meanwhile)
-		local share = rawget(Skin, "ShareModel")
-		if share then share(model, page:GetParent()) end
-		model:SetPoint("TOPLEFT", doll, "TOPLEFT", CARD_W + 20, -10)
-		model:SetPoint("BOTTOMRIGHT", doll, "BOTTOMRIGHT", -(CARD_W + 20), CARD_H + 24) -- (and from the room: Fit)
-	end
+	-- (the kit's character: drag turns it, the wheel zooms it)
+	model = Skin.Model3D(doll, { dress = true })
+	model:SetFrameLevel(doll:GetFrameLevel() + 1)
+	-- (another window in front over the auction house: your character put away meanwhile)
+	local share = rawget(Skin, "ShareModel")
+	if share then share(model, page:GetParent()) end
+	model:SetPoint("TOPLEFT", doll, "TOPLEFT", CARD_W + 20, -10)
+	model:SetPoint("BOTTOMRIGHT", doll, "BOTTOMRIGHT", -(CARD_W + 20), CARD_H + 24) -- (and from the room: Fit)
 	-- (the cards are placed from the room: Fit)
 	detail.doll, detail.sheet = doll, { left = {}, right = {}, bottom = {} }
 	for _, place in ipairs(LEFT) do table.insert(detail.sheet.left, Card(doll, place, false)) end

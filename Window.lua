@@ -73,11 +73,10 @@ function ns.HeardThrottle(ready)
 	if ready then busySince = nil end
 end
 
-local window, reopen, money
+local window, money
 local pages, order = {}, {}
 local current = "sell"
 local atAuction = false -- the auction house open
-local mode = "wanderer" -- this visit: "wanderer" (the game's window out of sight) or "game"
 local switching = false -- Wanderer's window hidden to show the game's (the auction house stays open)
 
 function ns.On()
@@ -153,51 +152,62 @@ function ns.ShowPage(name)
 	if pages[name].onShow then pages[name].onShow() end
 end
 
--- The game's window --------------------------------------------------------------------------------
+-- The game's window ----------------------------------------------------------------------------------
 
 -- Out of sight while Wanderer's is used (still open: the auction house with it), back in its place
--- otherwise.
-local placeGame
-local function PlaceGameWindow() if placeGame then placeGame() end end
+-- otherwise; the kit's swap holds both sides, the link back and the button in our window.
+local swap
+local forced = false -- Wanderer's window asked for this visit (a link of ours), whatever the option says
 
+-- An item of your bags right-clicked: chosen to sell, here.
 local hooked = false
-local function HookGameWindow()
+local function HookPost()
 	local frame = _G.AuctionHouseFrame
 	if hooked or not frame then return end
 	hooked = true
-	-- Kept off-screen, not tucked: AuctionHouseFrame registers its events in OnShow (AUCTION_HOUSE_FRAME_EVENTS: the errors, the
-	-- post warning and error dialogs, the created and won notices) and sets its display mode there; a tucked one would never
-	-- hear them, and the game's own posting would go silent.
-	placeGame = W.Skin.AsideGameWindow(frame, function() return atAuction and mode == "wanderer" end)
-	-- An item of your bags right-clicked: chosen to sell, here.
 	if frame.SetPostItem then
 		hooksecurefunc(frame, "SetPostItem", function(_, location)
 			-- (only while Wanderer's window is the one used here: never once Auction is switched off)
-			if atAuction and mode == "wanderer" and ns.SellLocation then ns.SellLocation(location) end
+			if atAuction and swap:Wanderer() and ns.SellLocation then ns.SellLocation(location) end
 		end)
 	end
 end
 
 local Create
 
--- The game's window, Wanderer's out of sight (the auction house stays open).
-function ns.UseGame()
-	mode = "game"
-	if window and window:IsShown() then
-		switching = true
-		window:Hide()
-		switching = false
-	end
-	PlaceGameWindow()
-	if reopen then reopen:Show() end
+-- The swap, made once the kit is known to be there (Init).
+local function MakeSwap()
+	-- (the game's window kept off-screen, not tucked: AuctionHouseFrame registers its events in OnShow, the errors, the
+	-- post warning and error dialogs, the created and won notices, and sets its display mode there; a tucked one would
+	-- never hear them, and the game's own posting would go silent)
+	swap = Skin.Swap({
+		frame = function() return _G.AuctionHouseFrame end,
+		wanted = function() return atAuction and (forced or ns.Replace()) end,
+		choose = function(on) Choose(on) end,
+		link = L.TITLE,
+		point = { "TOPLEFT", "TOPRIGHT", 6, -4 },
+		onGame = function()
+			forced = false
+			if window and window:IsShown() then
+				switching = true
+				window:Hide()
+				switching = false
+			end
+		end,
+		onWanderer = function() ns.Open() end,
+	})
 end
+
+-- The game's window, Wanderer's out of sight (the auction house stays open).
+function ns.UseGame() swap:GameOnce() end
 
 -- Wanderer's window, the game's out of sight (on a page, else the last one).
 function ns.UseWanderer(page)
-	mode = "wanderer"
-	if reopen then reopen:Hide() end
-	PlaceGameWindow()
-	ns.Open(page)
+	if page then current = page end
+	forced = true
+	swap:UseWanderer()
+	-- (outside a visit the swap opens nothing: the window comes up all the same)
+	if not swap.visiting then ns.Open() end
 end
 
 -- The window ----------------------------------------------------------------------------------------
@@ -207,11 +217,7 @@ local function Build(self)
 	-- (a title is one line, whatever the room)
 	if self.title.SetWordWrap then self.title:SetWordWrap(false) end
 	-- Your money, and the game's own window, on the right (the page's "?", the cog and the cross after them).
-	local game = Skin.SmallButton(self, L.GAME_WINDOW, function()
-		Skin.Play("click")
-		Choose(false)
-		ns.UseGame()
-	end, L.GAME_WINDOW_DESC)
+	local game = Skin.SwapButton(self, swap, L.GAME_WINDOW_DESC)
 	-- (the game look: the heading in the game's bar; the button level with the cog, left of the page's "?" (18)
 	-- by it; the tabs under that line, all higher by the title's room)
 	local gameLook = Skin.GameWindows and Skin.GameWindows()
@@ -258,7 +264,7 @@ local function Build(self)
 	-- the whole interface is hidden, Alt+Z: it is still shown then).
 	self:HookScript("OnHide", function(hidden)
 		ns.Keys(false)
-		if switching or hidden:IsShown() or not atAuction or mode ~= "wanderer" then return end
+		if switching or hidden:IsShown() or not atAuction or not swap:Wanderer() then return end
 		U.Safe(ns.AH.CloseAuctionHouse)
 	end)
 end
@@ -467,24 +473,11 @@ function ns.Close()
 	ns.Hear(false)
 	ns.browsing = nil
 	if window then window:Hide() end
-	PlaceGameWindow()
-	if reopen then reopen:Hide() end
+	forced = false
+	swap:End()
 	for _, page in pairs(pages) do
 		if page.onClose then page.onClose() end
 	end
-end
-
--- The link beside the game's window, back to Wanderer's.
-local function Reopen()
-	if reopen or not _G.AuctionHouseFrame then return end
-	reopen = W.Skin.SmallButton(UIParent, L.TITLE, function()
-		Choose(true)
-		ns.UseWanderer()
-	end)
-	reopen:SetFrameStrata("HIGH")
-	reopen:SetPoint("TOPLEFT", _G.AuctionHouseFrame, "TOPRIGHT", 6, -4)
-	reopen:Hide()
-	if W.Skin.PadLone then W.Skin.PadLone(reopen) end
 end
 
 -- An item by its key: name, quality, icon, link (the game may send them a moment later: false then).
@@ -553,17 +546,13 @@ events:SetScript("OnEvent", function(_, event, ...)
 		ns.Hear(true)
 		-- (the cut of this auction house: a neutral one takes more)
 		ns.SetCut(ns.NeutralHouse())
-		mode = ns.Replace() and "wanderer" or "game"
-		-- The game's window comes with this same event: placed now if it is there, else a moment later.
-		local function Place()
-			HookGameWindow()
-			Reopen()
-			PlaceGameWindow()
-			if mode == "game" and reopen then reopen:Show() end
-		end
-		Place()
-		C_Timer.After(0, function() if atAuction then Place() end end)
-		if mode == "wanderer" then ns.Open() end
+		forced = false
+		-- The game's window comes with this same event: placed now if it is there, else a moment later (the swap).
+		HookPost()
+		if not swap then return end
+		swap:Start()
+		C_Timer.After(0, function() if atAuction then HookPost() end end)
+		if swap:Wanderer() then ns.Open() end
 		-- (what you follow, looked at on arrival: the tabs say what waits)
 		if ns.OnArrive then ns.OnArrive() end
 		return
@@ -581,7 +570,8 @@ ns.Listen("PLAYER_REGEN_ENABLED", function() ns.Keys(true) end)
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- An older Wanderer: said once, nothing taken.
-	if (W.API or 1) < 31 then return W.Print(L.NEEDS_WANDERER) end
+	if (W.API or 1) < 34 then return W.Print(L.NEEDS_WANDERER) end
+	MakeSwap()
 	-- A character let go in Wanderer (its characters window): its shopping list and buying let go here too.
 	W.OnCharacterForgotten(function(key)
 		local characters = ns.DB().characters

@@ -429,15 +429,8 @@ function ns.BuyCap(gold)
 	return tonumber(mine.buyCap) or 5
 end
 
--- An item's name for a screen: the game's, else the one kept, else "..." while it is fetched (Wanderer's
--- Util.ItemLabel, an older Wanderer: asked for here); never its number. redraw: called when the name arrives.
-function ns.ItemLabel(id, redraw)
-	if U.ItemLabel then return U.ItemLabel(id, redraw) end
-	local name = U.ItemName(id)
-	if not name then U.LoadItem(id) end
-	return name or "...", name ~= nil
-end
-local function ItemName(id) return (ns.ItemLabel(id)) end
+-- An item's name for a screen (the kit's U.ItemLabel: never its number, loaded when it is not known yet).
+local function ItemName(id) return (U.ItemLabel(id)) end
 
 -- Asked from another addon (Wanderer Bags, Quests, Wanderer's reminders): true while Auction is on; switched off,
 -- nothing taken and said so (unless quiet), as its list's window does.
@@ -486,7 +479,7 @@ function ns.ShoppingRows()
 	local rows = {}
 	for id, wanted in pairs(ns.Shopping()) do
 		local name, link, quality = U.ItemInfo(id)
-		name = name or U.ItemName(id) or (ns.ItemLabel(id))
+		name = name or U.ItemName(id) or (U.ItemLabel(id))
 		rows[#rows + 1] = { id = id, name = name, link = link, want = wanted.count or 1, have = Carried(id),
 			note = wanted.note, keep = wanted.keep or false, max = wanted.max, quality = quality or U.ItemQuality(id) or 1,
 			icon = U.ItemIcon(id) }

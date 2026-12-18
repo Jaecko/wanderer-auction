@@ -119,15 +119,10 @@ local function Owned()
 	local bags = C_Container
 	if not (bags and (Safe(bags.GetContainerNumSlots, 0) or 0) > 0) then return nil end
 	local counts = {}
-	for bag = 0, rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS") or 5 do
-		for slot = 1, Safe(bags.GetContainerNumSlots, bag) or 0 do
-			local info = Safe(bags.GetContainerItemInfo, bag, slot)
-			if type(info) == "table" then
-				local key = Key(Clean(info.hyperlink)) or tonumber(Clean(info.itemID))
-				if key then counts[key] = (counts[key] or 0) + (tonumber(Clean(info.stackCount)) or 1) end
-			end
-		end
-	end
+	U.EachBagItem(function(_, _, info)
+		local key = Key(Clean(info.hyperlink)) or tonumber(Clean(info.itemID))
+		if key then counts[key] = (counts[key] or 0) + (tonumber(Clean(info.stackCount)) or 1) end
+	end)
 	for key, n in pairs(Book().mail[Me()] or {}) do counts[key] = (counts[key] or 0) + n end
 	return counts
 end
@@ -410,7 +405,7 @@ function ns.LedgerReport()
 		for name, key in pairs(Book().names) do
 			if not label and key == row.key then label = name end
 		end
-		W.Print(L.LEDGER_ROW:format(label or (ns.ItemLabel(row.id)), row.item.times, U.Coins(row.item.lost), row.item.sold))
+		W.Print(L.LEDGER_ROW:format(label or (U.ItemLabel(row.id)), row.item.times, U.Coins(row.item.lost), row.item.sold))
 	end
 	if #rows > ROWS then W.Print(L.LEDGER_MORE:format(#rows - ROWS)) end
 end
