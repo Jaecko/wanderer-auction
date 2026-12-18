@@ -440,4 +440,5 @@ ns.LOCALES.deDE = {
 		HELP_DEALS_PAD = "Zum Hinzufügen: nimm den Gegenstand in deinen Taschen in die Hand, komm mit einem Trigger hierher zurück, dann der untere Knopf auf dem Feld oben; oder „Zu den Schnäppchen“ in Verkaufen und Kaufen. Alle suchen prüft jeden erneut. Unterer Knopf auf einem Gegenstand: rechts, was er bringt, und Alles kaufen (der Endpreis wird vor deiner Zustimmung geprüft). Bei einem Händler verkauft ein Knopf über seinem Fenster zurück, was so gekauft wurde.",
 		DEALS_DROP_PAD = "Gegenstand hinzufügen: in deinen Taschen in die Hand nehmen, dann hier der untere Knopf.",
 		DEALS_EMPTY_PAD = "Noch kein Gegenstand beobachtet. Nimm einen in deinen Taschen in die Hand und lege ihn mit dem unteren Knopf auf das Feld oben, oder nutze „Zu den Schnäppchen“ in Verkaufen und Kaufen.",
+		VERDICT_BETTER_AT_MERCHANT = "bei einem Händler mehr wert als im Auktionshaus",
 }

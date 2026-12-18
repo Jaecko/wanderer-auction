@@ -443,6 +443,7 @@ local LOCALES = {
 		HELP_DEALS_PAD = "To add an item: take it in hand in your bags, come back here with a trigger, then the bottom button on the box at the top; or \"Add to the good deals\" in Sell and Buy. Search them all looks at each one again. Bottom button on an item: what it brings on the right, and Buy all (the final price checked before your yes). At a merchant, a button above his window sells back what was bought this way.",
 		DEALS_DROP_PAD = "Add an item: take it in hand in your bags, then the bottom button here.",
 		DEALS_EMPTY_PAD = "No item watched yet. Take one in hand in your bags and put it in the box above with the bottom button, or use \"Add to the good deals\" in Sell and Buy.",
+		VERDICT_BETTER_AT_MERCHANT = "worth more at a merchant than at the auction house",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

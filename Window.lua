@@ -584,6 +584,12 @@ function ns.Init()
 	end
 	-- What Auction made junk, uncommon or better: never sold at a merchant without your click.
 	W.AddJunkRule(ns.JunkRule)
+	-- (Wanderer's verdict on items: what this auction house made junk is worth more at a merchant)
+	if W.ItemVerdict then
+		W.ItemVerdict(function(item)
+			if ns.MadeJunk(item.id) then return { keep = false, text = L.VERDICT_BETTER_AT_MERCHANT, weight = 35 } end
+		end, "auction")
+	end
 	W.RegisterExtension({
 		key = "auction",
 		addon = ADDON,

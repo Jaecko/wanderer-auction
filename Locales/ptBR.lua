@@ -440,4 +440,5 @@ ns.LOCALES.ptBR = {
 		HELP_DEALS_PAD = "Para adicionar um item: pegue-o na mão nas suas bolsas, volte aqui com um gatilho e use o botão de baixo na caixa do topo; ou \"Adicionar às pechinchas\" em Vender e Comprar. Buscar todos olha cada um de novo. Botão de baixo num item: o que ele rende à direita, e Comprar tudo (o preço final conferido antes do seu sim). Num mercador, um botão acima da janela dele revende o que foi comprado assim.",
 		DEALS_DROP_PAD = "Adicionar um item: pegue-o na mão nas suas bolsas, depois o botão de baixo aqui.",
 		DEALS_EMPTY_PAD = "Nenhum item acompanhado. Pegue um na mão nas bolsas e solte-o na caixa acima com o botão de baixo, ou use \"Adicionar às pechinchas\" em Vender e Comprar.",
+		VERDICT_BETTER_AT_MERCHANT = "vale mais com um mercador do que na casa de leilões",
 }
