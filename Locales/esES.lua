@@ -43,6 +43,7 @@ ns.LOCALES.esES = {
 		CONFIRM = "Este precio está muy por debajo del habitual. ¿Ponerlo a la venta igualmente?",
 		AGE_NOW = "ahora mismo",
 		TOOLTIP_LINE = "Casa de subastas: %s (%s)",
+		TOOLTIP_SOLD = "Unas %s ventas al día",
 		ENABLE = "Wanderer Auction: su ventana, precios y lista de compras",
 		ENABLE_DESC = "Vender, comprar, tus subastas y tus pujas, en una ventana de Wanderer en lugar de la del juego. Precios consultados, uno justo propuesto, nunca por debajo de lo que da un mercader. Cada compra se confirma antes. Desactivado, nada de esto funciona.",
 		DURATION_DEFAULT = "Duración propuesta",

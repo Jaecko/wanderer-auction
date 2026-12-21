@@ -28,6 +28,14 @@ local function Data()
 	if data.faction ~= Clean(Safe(UnitFactionGroup, "player")) then return nil end
 	return data, age
 end
+-- The companion's market price of an item this hour (copper), how long ago it was read (seconds) and how many sell in a
+-- day (or nil): the auction house's prices without going there. Nil without the companion, or for another faction.
+function ns.MarketPrice(id)
+	local data, age = Data()
+	local item = data and tonumber(id) and data.items[tonumber(id)]
+	if type(item) ~= "table" or type(item.price) ~= "number" or item.price <= 0 then return nil end
+	return math.floor(item.price), math.max(0, age), type(item.sold) == "number" and item.sold > 0 and math.floor(item.sold) or nil
+end
 -- (asked once, as the Sell page is made: no line of its own for those without the companion)
 function ns.HasMarket() return Data() ~= nil end
 

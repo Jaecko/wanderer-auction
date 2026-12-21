@@ -43,6 +43,7 @@ ns.LOCALES.itIT = {
 		CONFIRM = "Questo prezzo è molto sotto quello abituale. Metterlo in vendita comunque?",
 		AGE_NOW = "proprio ora",
 		TOOLTIP_LINE = "Casa d'aste: %s (%s)",
+		TOOLTIP_SOLD = "Circa %s vendite al giorno",
 		ENABLE = "Wanderer Auction: la sua finestra, i prezzi e la lista della spesa",
 		ENABLE_DESC = "Vendere, comprare, le tue aste e le tue offerte, in una finestra di Wanderer al posto di quella del gioco. Prezzi consultati, uno giusto proposto, mai sotto quanto dà un mercante. Ogni acquisto confermato prima. Disattivato, nulla di tutto ciò funziona.",
 		DURATION_DEFAULT = "Durata proposta",

@@ -43,6 +43,7 @@ ns.LOCALES.zhCN = {
 		CONFIRM = "这个价格远低于平常。仍要上架吗？",
 		AGE_NOW = "刚刚",
 		TOOLTIP_LINE = "拍卖行：%s（%s）",
+		TOOLTIP_SOLD = "每天约售出 %s 件",
 		ENABLE = "Wanderer Auction：窗口、价格与购物清单",
 		ENABLE_DESC = "出售、购买、你的拍卖和竞标，都在一个 Wanderer 窗口中，取代游戏窗口。查询价格后给出合理定价，绝不低于商人收购价。每笔购买都先确认。关闭后，这些都不会运行。",
 		DURATION_DEFAULT = "建议时长",

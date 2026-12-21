@@ -43,6 +43,7 @@ ns.LOCALES.frFR = {
 		CONFIRM = "Ce prix est bien en dessous du prix habituel. Mettre en vente quand même ?",
 		AGE_NOW = "à l'instant",
 		TOOLTIP_LINE = "Hôtel des ventes : %s (%s)",
+		TOOLTIP_SOLD = "Environ %s ventes par jour",
 		ENABLE = "Wanderer Auction : sa fenêtre, les prix et la liste de courses",
 		ENABLE_DESC = "Vendre, acheter, vos enchères et vos mises, dans une fenêtre Wanderer à la place de celle du jeu. Les prix relevés, un prix juste proposé, jamais sous ce qu'un marchand donne. Chaque achat confirmé d'abord. Désactivé, rien de tout cela ne tourne.",
 		DURATION_DEFAULT = "Durée proposée",

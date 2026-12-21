@@ -675,7 +675,11 @@ function ns.RefreshDeals()
 	if ns.RefreshTabs then ns.RefreshTabs() end
 end
 
-ns.Listen("GET_ITEM_INFO_RECEIVED", function() if Visible() then Gather(); Draw() end end)
+-- (an item name arriving: read again once, and only for an item of this list)
+local regatherSoon = U.Debounce(0.2, function() if Visible() then Gather(); Draw() end end)
+ns.Listen("GET_ITEM_INFO_RECEIVED", function(itemID)
+	if Visible() and (itemID == nil or ns.Deals()[itemID]) then regatherSoon() end
+end)
 
 -- A Shift+click on an item (your bags, a link) while this page is shown: added.
 ns.AtStart(function()

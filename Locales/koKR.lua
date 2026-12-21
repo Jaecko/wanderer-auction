@@ -43,6 +43,7 @@ ns.LOCALES.koKR = {
 		CONFIRM = "평소보다 훨씬 낮은 가격입니다. 그래도 등록할까요?",
 		AGE_NOW = "방금",
 		TOOLTIP_LINE = "경매장: %s (%s)",
+		TOOLTIP_SOLD = "하루 약 %s개 판매",
 		ENABLE = "Wanderer Auction: 창, 가격, 구매 목록",
 		ENABLE_DESC = "판매, 구매, 내 경매와 입찰을 게임 창 대신 Wanderer 창 하나에서. 가격을 조회해 적정가를 제안하며 상인가 아래로는 내려가지 않습니다. 모든 구매는 먼저 확인합니다. 끄면 아무것도 작동하지 않습니다.",
 		DURATION_DEFAULT = "제안 기간",

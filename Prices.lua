@@ -169,7 +169,8 @@ end
 function ns.Market(id, beforeToday)
 	local seen = DB().prices[PriceKey(id) or -1]
 	local days = seen and seen.days
-	if not (days and days[1]) then return nil end
+	-- (never seen here: Wanderer Market's price of the hour, when it is there)
+	if not (days and days[1]) then return not beforeToday and ns.MarketPrice and ns.MarketPrice(id) or nil end
 	local today = math.floor(time() / DAY)
 	local sum, weight = 0, 0
 	for _, day in ipairs(days) do
@@ -650,11 +651,19 @@ function ns.InitTooltip()
 			added = true
 		end
 		-- (the price first: most items have none, nothing more asked then)
+		-- (the freshest of yours, seen at the auction house, and Wanderer Market's of the hour)
 		local price, age = ns.Price(id)
+		local market, marketAge, sold
+		if id and ns.MarketPrice then market, marketAge, sold = ns.MarketPrice(id) end
+		if market and (not price or marketAge <= age) then price, age = market, marketAge end
 		local settings = price and ns.Settings()
 		if settings and settings.tooltip then
 			local blue = W.Skin.COLORS.blue
 			tooltip:AddLine(L.TOOLTIP_LINE:format(U.Coins(price), ns.Age(age)), blue[1], blue[2], blue[3])
+			if sold then
+				local count = BreakUpLargeNumbers and BreakUpLargeNumbers(sold) or tostring(sold)
+				tooltip:AddLine(L.TOOLTIP_SOLD:format(count), blue[1], blue[2], blue[3])
+			end
 			added = true
 		end
 		return added

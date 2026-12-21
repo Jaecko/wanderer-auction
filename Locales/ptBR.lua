@@ -43,6 +43,7 @@ ns.LOCALES.ptBR = {
 		CONFIRM = "Este preço está bem abaixo do habitual. Anunciar mesmo assim?",
 		AGE_NOW = "agora mesmo",
 		TOOLTIP_LINE = "Casa de leilões: %s (%s)",
+		TOOLTIP_SOLD = "Cerca de %s vendas por dia",
 		ENABLE = "Wanderer Auction: sua janela, preços e lista de compras",
 		ENABLE_DESC = "Vender, comprar, seus leilões e seus lances, numa janela do Wanderer no lugar da do jogo. Preços consultados, um preço justo oferecido, nunca abaixo do que um mercador dá. Cada compra confirmada antes. Desligado, nada disso funciona.",
 		DURATION_DEFAULT = "Duração proposta",

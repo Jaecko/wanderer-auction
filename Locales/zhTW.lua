@@ -43,6 +43,7 @@ ns.LOCALES.zhTW = {
 		CONFIRM = "這個價格遠低於平常。仍要上架嗎？",
 		AGE_NOW = "剛剛",
 		TOOLTIP_LINE = "拍賣場：%s（%s）",
+		TOOLTIP_SOLD = "每天約售出 %s 件",
 		ENABLE = "Wanderer Auction：視窗、價格與購物清單",
 		ENABLE_DESC = "出售、購買、你的拍賣和競標，都在一個 Wanderer 視窗中，取代遊戲視窗。查詢價格後給出合理定價，絕不低於商人收購價。每筆購買都先確認。關閉後，這些都不會運作。",
 		DURATION_DEFAULT = "建議時長",

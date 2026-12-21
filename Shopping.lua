@@ -233,5 +233,9 @@ function ns.ShoppingPageShown() return list ~= nil and list:IsVisible() end
 ns.Listen("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() if list and list:IsVisible() then ReadResults() end end)
 ns.Listen("AUCTION_HOUSE_BROWSE_FAILURE", function() if list then LetGo() end end)
 ns.Listen("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() if pending and list and list:IsVisible() then Search() end end)
-ns.Listen("GET_ITEM_INFO_RECEIVED", function() if list and list:IsVisible() then Gather() end end)
-ns.Listen("BAG_UPDATE_DELAYED", function() if list and list:IsVisible() then Gather() end end)
+-- (item names and bags change in bursts: read again once, an item not on the list ignored)
+local regatherSoon = U.Debounce(0.2, function() if list and list:IsVisible() then Gather() end end)
+ns.Listen("GET_ITEM_INFO_RECEIVED", function(itemID)
+	if list and list:IsVisible() and (itemID == nil or ns.Shopping()[itemID]) then regatherSoon() end
+end)
+ns.Listen("BAG_UPDATE_DELAYED", function() if list and list:IsVisible() then regatherSoon() end end)

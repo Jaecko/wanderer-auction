@@ -43,6 +43,7 @@ ns.LOCALES.deDE = {
 		CONFIRM = "Dieser Preis liegt weit unter dem üblichen. Trotzdem einstellen?",
 		AGE_NOW = "gerade eben",
 		TOOLTIP_LINE = "Auktionshaus: %s (%s)",
+		TOOLTIP_SOLD = "Etwa %s Verkäufe pro Tag",
 		ENABLE = "Wanderer Auction: Fenster, Preise und Einkaufsliste",
 		ENABLE_DESC = "Verkaufen, kaufen, deine Auktionen und Gebote in einem Wanderer-Fenster anstelle des Spielfensters. Preise nachgesehen, ein fairer geboten, nie unter dem eines Händlers. Jeder Kauf wird zuerst bestätigt. Aus: nichts davon läuft.",
 		DURATION_DEFAULT = "Vorgeschlagene Dauer",

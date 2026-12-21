@@ -46,6 +46,7 @@ local LOCALES = {
 		CONFIRM = "This price is well below the usual one. Post it anyway?",
 		AGE_NOW = "just now",
 		TOOLTIP_LINE = "Auction house: %s (%s)",
+		TOOLTIP_SOLD = "About %s sold a day",
 		ENABLE = "Wanderer Auction: its window, prices and shopping list",
 		ENABLE_DESC = "To sell, to buy, your auctions and your bids, in one Wanderer window in place of the game's. Prices looked up, a fair one offered, never below what a merchant gives. Every purchase confirmed first. Off, nothing of it runs.",
 		DURATION_DEFAULT = "Duration offered",
