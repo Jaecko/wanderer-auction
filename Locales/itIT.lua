@@ -515,4 +515,8 @@ ns.LOCALES.itIT = {
 		REMIND_TEXT = "%s: la sua ora migliore alla casa d'aste.",
 		REMIND_HINT = "Apre la sua scheda.",
 		REMIND_SET = "Promemoria: %s alle %d.",
+		LOADING_FOLLOW = "Lettura delle tue aste e offerte",
+		LOADING_DEALS = "Esame delle offerte",
+		LOADING_SEARCH = "Ricerca dei prezzi",
+		LOADING_BUYERS = "Ricerca degli acquirenti",
 }

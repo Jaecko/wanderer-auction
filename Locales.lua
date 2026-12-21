@@ -518,6 +518,10 @@ local LOCALES = {
 		REMIND_TEXT = "%s: its best hour at the auction house.",
 		REMIND_HINT = "Opens its sheet.",
 		REMIND_SET = "Reminder set: %s at %d h.",
+		LOADING_FOLLOW = "Reading your auctions and bids",
+		LOADING_DEALS = "Looking at the offers",
+		LOADING_SEARCH = "Looking at the prices",
+		LOADING_BUYERS = "Looking at the buyers",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

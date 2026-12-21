@@ -515,4 +515,8 @@ ns.LOCALES.deDE = {
 		REMIND_TEXT = "%s: seine beste Stunde im Auktionshaus.",
 		REMIND_HINT = "Öffnet sein Blatt.",
 		REMIND_SET = "Erinnerung gesetzt: %s um %d Uhr.",
+		LOADING_FOLLOW = "Deine Auktionen und Gebote werden gelesen",
+		LOADING_DEALS = "Angebote werden geprüft",
+		LOADING_SEARCH = "Preise werden gesucht",
+		LOADING_BUYERS = "Käufer werden gesucht",
 }

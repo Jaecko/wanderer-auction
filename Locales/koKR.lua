@@ -515,4 +515,8 @@ ns.LOCALES.koKR = {
 		REMIND_TEXT = "%s: 경매장 최적 시간입니다.",
 		REMIND_HINT = "기록을 엽니다.",
 		REMIND_SET = "알림 설정: %s, %d시.",
+		LOADING_FOLLOW = "내 경매와 입찰을 읽는 중",
+		LOADING_DEALS = "매물을 살펴보는 중",
+		LOADING_SEARCH = "가격을 찾는 중",
+		LOADING_BUYERS = "구매자를 찾는 중",
 }

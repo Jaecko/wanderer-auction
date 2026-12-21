@@ -515,4 +515,8 @@ ns.LOCALES.zhTW = {
 		REMIND_TEXT = "%s：拍賣場的最佳時段。",
 		REMIND_HINT = "打開它的檔案。",
 		REMIND_SET = "已設提醒：%s，%d點。",
+		LOADING_FOLLOW = "正在讀取你的拍賣和出價",
+		LOADING_DEALS = "正在查看報價",
+		LOADING_SEARCH = "正在查詢價格",
+		LOADING_BUYERS = "正在查找買家",
 }

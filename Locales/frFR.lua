@@ -515,4 +515,8 @@ ns.LOCALES.frFR = {
 		REMIND_TEXT = "%s : sa meilleure heure à l'hôtel des ventes.",
 		REMIND_HINT = "Ouvre sa fiche.",
 		REMIND_SET = "Rappel noté : %s à %d h.",
+		LOADING_FOLLOW = "Lecture de vos ventes et de vos offres",
+		LOADING_DEALS = "Examen des offres",
+		LOADING_SEARCH = "Recherche des prix",
+		LOADING_BUYERS = "Recherche des acheteurs",
 }

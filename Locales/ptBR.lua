@@ -515,4 +515,8 @@ ns.LOCALES.ptBR = {
 		REMIND_TEXT = "%s: sua melhor hora na casa de leilões.",
 		REMIND_HINT = "Abre a ficha.",
 		REMIND_SET = "Lembrete: %s às %d h.",
+		LOADING_FOLLOW = "Lendo seus leilões e lances",
+		LOADING_DEALS = "Examinando as ofertas",
+		LOADING_SEARCH = "Buscando os preços",
+		LOADING_BUYERS = "Buscando compradores",
 }

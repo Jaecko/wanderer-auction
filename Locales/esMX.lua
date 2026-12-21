@@ -515,4 +515,8 @@ ns.LOCALES.esES = {
 		REMIND_TEXT = "%s: su mejor hora en la casa de subastas.",
 		REMIND_HINT = "Abre su ficha.",
 		REMIND_SET = "Recordatorio: %s a las %d h.",
+		LOADING_FOLLOW = "Leyendo tus subastas y pujas",
+		LOADING_DEALS = "Examinando las ofertas",
+		LOADING_SEARCH = "Buscando los precios",
+		LOADING_BUYERS = "Buscando compradores",
 }

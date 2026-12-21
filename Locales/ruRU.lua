@@ -515,4 +515,8 @@ ns.LOCALES.ruRU = {
 		REMIND_TEXT = "%s: лучший час на аукционе.",
 		REMIND_HINT = "Открывает карточку.",
 		REMIND_SET = "Напоминание: %s в %d ч.",
+		LOADING_FOLLOW = "Чтение ваших лотов и ставок",
+		LOADING_DEALS = "Просмотр предложений",
+		LOADING_SEARCH = "Поиск цен",
+		LOADING_BUYERS = "Поиск покупателей",
 }

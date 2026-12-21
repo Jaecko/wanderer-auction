@@ -24,16 +24,28 @@ local detail = {}
 local canceling -- the name of the auction being canceled, for its message
 local waiting = {} -- queries asked while the auction house was busy: owned, bids, look
 local looking = false -- their prices looked up, the answer not come yet
+local asked = {} -- your auctions, your bids: asked (or waiting for the auction house), the answer not come yet
+local ANSWER_WAIT = 15 -- seconds: a word that never comes must not leave the list on its loading screen
+local Draw -- (below)
 
 local Ready = ns.Ready
 
+local function Asked(kind)
+	asked[kind] = true
+	C_Timer.After(ANSWER_WAIT, function()
+		if asked[kind] and not waiting[kind] then asked[kind] = nil; Draw() end
+	end)
+end
+
 local function QueryOwned()
+	Asked("owned")
 	waiting.owned = not Ready()
 	if waiting.owned then return end
 	Safe(AH.QueryOwnedAuctions, { { sortOrder = Enum.AuctionHouseSortOrder.Name, reverseSort = false } })
 end
 
 local function QueryBids()
+	Asked("bids")
 	waiting.bids = not Ready()
 	if waiting.bids then return end
 	Safe(AH.QueryBids, { { sortOrder = Enum.AuctionHouseSortOrder.TimeRemaining, reverseSort = false } }, {})
@@ -152,7 +164,7 @@ ns.TakeBackItems = TakeBackItems -- (tests)
 -- (a cancel under way: the next waits for its answer; unanswered, a moment at most)
 local function CancelWaiting() return takeBack.at ~= nil and GetTime() - takeBack.at < 10 end
 
-local Draw, TakeBack, UpdateTakeBack -- (below)
+local TakeBack, UpdateTakeBack -- (below)
 -- (the auction house busy: looked at again a moment later, the button given back once it is free)
 local recheckSoon = U.Debounce(0.5, function() UpdateTakeBack() end)
 function UpdateTakeBack()
@@ -357,7 +369,10 @@ function Draw()
 		end
 		row:Fill(entry, false, values, chip, tone, action, run)
 	end
-	list.empty:SetShown(#rows == 0)
+	-- (nothing is said empty before the auction house has answered: its loading screen until then)
+	local pending = #rows == 0 and (asked.owned or asked.bids)
+	if pending then detail.loading:Start(L.LOADING_FOLLOW) else detail.loading:Stop() end
+	list.empty:SetShown(#rows == 0 and not pending)
 	list.empty:SetText(filter == "all" and L.FOLLOW_EMPTY or L.FILTER_EMPTY)
 	-- The filters with their counts; what sold, said on the right.
 	local all, review, sold, bidCount = Count()
@@ -396,6 +411,7 @@ end
 -- Reading ------------------------------------------------------------------------------------------------
 
 local function ReadOwned()
+	asked.owned = nil
 	sales = {}
 	local owned = Safe(AH.GetOwnedAuctions)
 	-- (as the game gives them: the price of a commodity, for one or for all, to verify)
@@ -415,6 +431,7 @@ local function ReadOwned()
 end
 
 local function ReadBids()
+	asked.bids = nil
 	bids = {}
 	local me = Clean(Safe(UnitGUID, "player"))
 	local found = Safe(AH.GetBids)
@@ -515,6 +532,10 @@ local function Build(page)
 	ns.CapChips(list, spec)
 	list:SetPoint("TOPLEFT", detail.filters, "BOTTOMLEFT", 0, -14)
 	list:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+	-- (the loading screen, in the empty list's place until the auction house has answered)
+	detail.loading = Skin.Loading(list)
+	detail.loading:SetPoint("TOPLEFT", list, "TOPLEFT", 10, -60)
+	detail.loading:SetPoint("TOPRIGHT", list, "TOPRIGHT", -10, -60)
 	-- (the cancel rule, which only matters once: under the page's "Help")
 	function page:Fit(height, width)
 		detail.width = width
@@ -544,14 +565,15 @@ end
 
 local function Shown()
 	list.offset = 0
-	Gather()
+	-- (asked first: the list is never drawn empty before it knows it waits)
 	QueryOwned()
 	QueryBids()
+	Gather()
 end
 
 local function Closed()
 	sales, bids, rows, canceling = {}, {}, {}, nil
-	waiting, looking = {}, false
+	waiting, looking, asked = {}, false, {}
 	if detail.takeBack then TakeBack(false) end
 end
 

@@ -120,7 +120,7 @@ local function Search()
 		return
 	end
 	pending, searching, sent = false, true, ids
-	Skin.Waiting(list.empty, L.SEARCHING)
+	Skin.Waiting(list.empty, L.LOADING_SEARCH)
 	local order = Enum.AuctionHouseSortOrder
 	ns.browsing = "shopping"
 	Safe(AH.SearchForItemKeys, keys, { { sortOrder = order.Price, reverseSort = false } })

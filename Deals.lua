@@ -159,10 +159,8 @@ end
 local function State(id)
 	local deal = found[id]
 	if sent and sent.id == id then return L.DEAL_LOOKING, "grey" end
-	if deal == nil then
-		for _, waiting in ipairs(queue) do if waiting == id then return L.DEAL_WAITING, "grey" end end
-		return nil
-	end
+	-- (no answer yet, asked or still waiting its turn: never a blank chip, never a verdict)
+	if deal == nil then return L.DEAL_WAITING, "grey" end
 	if deal == false then return L.DEAL_NO_ANSWER, "grey" end
 	if deal.gain > 0 then return L.DEAL_GAIN:format(U.Coins(deal.gain)), "green" end
 	return L.DEAL_NOTHING, "grey"
@@ -479,9 +477,10 @@ function DrawDetail()
 	else
 		detail.bet:SetText(some and L.DEAL_BET_NONE or "")
 	end
-	local why
+	local why, waitingWords
 	if sent and sent.id == entry.id or (found[entry.id] == nil) then
 		why = L.DEAL_LOOKING_LONG
+		waitingWords = L.LOADING_DEALS
 	elseif deal == false then
 		why = L.DEAL_NO_ANSWER_LONG
 	elseif not some then
@@ -491,7 +490,8 @@ function DrawDetail()
 	else
 		why = L.DEAL_WHY_ITEM:format(#deal.auctions)
 	end
-	detail.why:SetText(why)
+	-- (the offers on their way: the words animated, never a verdict before the answer)
+	if waitingWords then Skin.Waiting(detail.why, waitingWords) else Skin.Waiting(detail.why); detail.why:SetText(why) end
 	detail.buy:SetEnabled(some and deal.gain > 0 and not buying and not bidding)
 	detail.buy:SetText(not ns.BuyDirect(entry.commodity) and L.GEAR_BUY_IN_GAME or entry.commodity and L.DEAL_BUY_ALL or L.DEAL_BUY_ONE)
 	if detail.buy.Fit then detail.buy:Fit() end

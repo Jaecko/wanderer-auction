@@ -234,10 +234,13 @@ local function Browse(text)
 	if chosen then Choose(nil) end
 	if not Ready() then
 		pendingSearch = text
+		-- (kept for the auction house, which is busy: said, not left blank)
+		Skin.Waiting(list.empty, L.LOADING_SEARCH)
+		list.empty:Show()
 		return
 	end
 	pendingSearch = nil
-	Skin.Waiting(list.empty, L.SEARCHING)
+	Skin.Waiting(list.empty, L.LOADING_SEARCH)
 	list.empty:Show()
 	ns.browsing, again, unread = "buy", function() Browse(text) end, false
 	Safe(AH.SendBrowseQuery, Query(text))
@@ -246,7 +249,7 @@ end
 local function Favorites()
 	if not Ready() then return end
 	if chosen then Choose(nil) end
-	Skin.Waiting(list.empty, L.SEARCHING)
+	Skin.Waiting(list.empty, L.LOADING_SEARCH)
 	list.empty:Show()
 	ns.browsing, again, unread = "buy", Favorites, false
 	Safe(AH.SearchForFavorites, Sorts())
@@ -693,7 +696,7 @@ function Choose(entry, mouse)
 		detail.merchant.value:SetText(vendor > 0 and U.Coins(vendor) or L.NO_MERCHANT)
 		-- (a merchant buys it: one click to keep it among the good deals)
 		if buttons.deals then buttons.deals:SetShown(vendor > 0 and ns.Deals and not ns.Deals()[entry.id] or false) end
-		Skin.Waiting(detail.sub, L.SEARCHING)
+		Skin.Waiting(detail.sub, L.LOADING_SEARCH)
 		detail.item:SetShown(not entry.commodity)
 		-- (one number, one to start; a series, a bid unfolded and a number let go of)
 		detail.want, detail.all, detail.bidOpen, detail.series = 1, false, false, nil

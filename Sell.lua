@@ -646,7 +646,13 @@ function DrawLevels()
 	end
 	detail.toDeals:SetShown(offered)
 	detail.toDeals:SetLabel(cheap and Skin.Colorize(L.DEAL_WATCH, "gold") or L.DEAL_WATCH)
-	levelsList.empty:SetText(not entry and "" or not levels and L.SEARCHING or entry.silent and L.WHY_SILENT or L.NOBODY)
+	-- (the buyers on their way: animated, "nobody" only once the answer is come)
+	if entry and not levels then
+		Skin.Waiting(levelsList.empty, L.LOADING_BUYERS)
+	else
+		Skin.Waiting(levelsList.empty)
+		levelsList.empty:SetText(not entry and "" or entry.silent and L.WHY_SILENT or L.NOBODY)
+	end
 	levelsList.empty:SetShown(#levelRows == 0)
 end
 

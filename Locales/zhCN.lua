@@ -515,4 +515,8 @@ ns.LOCALES.zhCN = {
 		REMIND_TEXT = "%s：拍卖行的最佳时段。",
 		REMIND_HINT = "打开它的档案。",
 		REMIND_SET = "已设提醒：%s，%d点。",
+		LOADING_FOLLOW = "正在读取你的拍卖和出价",
+		LOADING_DEALS = "正在查看报价",
+		LOADING_SEARCH = "正在查询价格",
+		LOADING_BUYERS = "正在查找买家",
 }
