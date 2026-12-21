@@ -194,6 +194,16 @@ function ns.OddPrice(id, unit)
 	return nil
 end
 
+-- The freshest auction house price known: yours seen there, or Wanderer Market's of the hour (when fresher); its age
+-- in seconds; and how many sell in a day (Market's, or nil). For the tooltips and the other addons (Wanderer Bags).
+function ns.FreshPrice(id)
+	local price, age = ns.Price(id)
+	local market, marketAge, sold
+	if id and ns.MarketPrice then market, marketAge, sold = ns.MarketPrice(id) end
+	if market and (not price or marketAge <= (age or math.huge)) then price, age = market, marketAge end
+	return price, age, sold
+end
+
 -- The price remembered and its age in seconds, or nil.
 function ns.Price(id)
 	local seen = DB().prices[PriceKey(id) or -1]
@@ -589,7 +599,8 @@ end)
 ns.public = {
 	Price = function(link)
 		if not (ns.On and ns.On()) then return nil end
-		local price, age = ns.Price(ItemID(link))
+		-- (Wanderer Market's price of the hour when fresher than yours: the bags' values as the house is now)
+		local price, age = ns.FreshPrice(ItemID(link))
 		return price, age and math.floor(age / DAY) or nil
 	end,
 	-- What the item really fetched, net, by unit (the sales book: earned over sold); nil when none was sold or Auction is off.
@@ -652,10 +663,7 @@ function ns.InitTooltip()
 		end
 		-- (the price first: most items have none, nothing more asked then)
 		-- (the freshest of yours, seen at the auction house, and Wanderer Market's of the hour)
-		local price, age = ns.Price(id)
-		local market, marketAge, sold
-		if id and ns.MarketPrice then market, marketAge, sold = ns.MarketPrice(id) end
-		if market and (not price or marketAge <= age) then price, age = market, marketAge end
+		local price, age, sold = ns.FreshPrice(id)
 		local settings = price and ns.Settings()
 		if settings and settings.tooltip then
 			local blue = W.Skin.COLORS.blue
