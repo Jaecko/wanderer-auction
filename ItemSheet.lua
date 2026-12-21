@@ -17,7 +17,7 @@ local Safe, Clean = U and U.Safe, U and U.Clean
 
 local LOTS_MOST = 3 -- lots advised at once (the rest waits for the next good hour)
 local HOURS = { 2, 8, 24 } -- the sale's three durations
-local STAT_H, TILE_H = 58, 64
+local STAT_H, TILE_H = 74, 74 -- (the least: more when their words need it)
 local BAR_H = 90 -- the day's chart
 local GAP = 14
 
@@ -105,17 +105,26 @@ local function Stat(parent)
 	local box = Skin.Panel(parent)
 	box.caps = Skin.Caps(box, "")
 	box.caps:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -8)
+	box.caps:SetPoint("RIGHT", box, "RIGHT", -8, 0)
+	box.caps:SetJustifyH("LEFT")
+	box.caps:SetWordWrap(true)
 	box.value = Words(box, "GameFontHighlightLarge")
 	box.value:SetPoint("TOPLEFT", box.caps, "BOTTOMLEFT", 0, -4)
 	box.line = Words(box, "GameTooltipTextSmall", "muted")
 	box.line:SetPoint("TOPLEFT", box.value, "BOTTOMLEFT", 0, -3)
 	box.line:SetPoint("RIGHT", box, "RIGHT", -8, 0)
-	box.line:SetWordWrap(false)
+	box.line:SetWordWrap(true)
+	if box.line.SetMaxLines then box.line:SetMaxLines(3) end
 	function box:Set(caps, value, line, role)
 		self.caps:SetText(Skin.GameWindows() and caps or U.Upper(caps))
 		self.value:SetText(value or "")
 		self.value:SetTextColor(Skin.RGB(role or "text"))
 		self.line:SetText(line or "")
+	end
+	-- (as tall as its words need, once laid at its width)
+	function box:Need()
+		return 8 + U.Measure(self.caps, "GetStringHeight", 12) + 4 + U.Measure(self.value, "GetStringHeight", 18) + 3
+			+ (self.line:GetText() ~= "" and U.Measure(self.line, "GetStringHeight", 12) or 0) + 10
 	end
 	return box
 end
@@ -172,7 +181,7 @@ local function DrawHours(hours)
 	local long = (hours.to - hours.from) % 24
 	for index, bar in ipairs(chart.bars) do
 		local hour = index - 1
-		bar.height = 0.15 + 0.85 * (hours.p[index] - low) / span
+		bar.share = 0.15 + 0.85 * (hours.p[index] - low) / span
 		local best = (hour - hours.from) % 24 < long
 		if hour == now then bar:SetColorTexture(Skin.RGB("blue"))
 		elseif best then bar:SetColorTexture(Skin.RGB("gold"))
@@ -195,7 +204,8 @@ local function Fill(self)
 	sheet.sub:SetText(table.concat({ Clean(kind) or "", Clean(sub) or "" }, Clean(sub) and "  ·  " or ""))
 	-- Where it is.
 	local have = Have(id)
-	local where = { L.SHEET_HERE:format(have.bags, have.bank) }
+	local where = {}
+	if have.here > 0 then where[1] = L.SHEET_HERE:format(have.bags, have.bank) end
 	for index, who in ipairs(have.others) do
 		if index <= 2 then where[#where + 1] = who.name .. " " .. who.n end
 	end
@@ -364,11 +374,14 @@ local function Layout(self, width, height)
 	-- The heading: the item, then its three figures on the right.
 	sheet.icon:ClearAllPoints()
 	sheet.icon:SetPoint("TOPLEFT", self, "TOPLEFT", m, -top)
-	local statW = math.floor(math.min(180, inner * 0.17))
+	local statW = math.floor(math.min(230, inner * 0.17))
 	local x = width - m
+	local statH = STAT_H
+	for _, box in ipairs({ sheet.merchant, sheet.house, sheet.have }) do box:SetWidth(statW) end
+	for _, box in ipairs({ sheet.merchant, sheet.house, sheet.have }) do statH = math.max(statH, math.ceil(box:Need())) end
 	for _, box in ipairs({ sheet.merchant, sheet.house, sheet.have }) do
 		box:ClearAllPoints()
-		box:SetSize(statW, STAT_H)
+		box:SetSize(statW, statH)
 		box:SetPoint("TOPRIGHT", self, "TOPLEFT", x, -top)
 		x = x - statW - 8
 	end
@@ -378,19 +391,22 @@ local function Layout(self, width, height)
 	sheet.sub:ClearAllPoints()
 	sheet.sub:SetPoint("TOPLEFT", sheet.name, "BOTTOMLEFT", 0, -4)
 	sheet.sub:SetPoint("RIGHT", self, "LEFT", x - 8, 0)
-	local y = top + STAT_H + GAP
+	local y = top + statH + GAP
 	-- Two columns: what happened (left), the day and the plan (right).
 	local rightW = math.floor(inner * 0.4)
 	local leftW = inner - rightW - GAP
 	local tileW = math.floor((leftW - 3 * 8) / 4)
+	local tileH = TILE_H
+	for _, tile in ipairs(sheet.tiles) do tile:SetWidth(tileW) end
+	for _, tile in ipairs(sheet.tiles) do tileH = math.max(tileH, math.ceil(tile:Need())) end
 	for index, tile in ipairs(sheet.tiles) do
 		tile:ClearAllPoints()
-		tile:SetSize(tileW, TILE_H)
+		tile:SetSize(tileW, tileH)
 		tile:SetPoint("TOPLEFT", self, "TOPLEFT", m + (index - 1) * (tileW + 8), -y)
 	end
 	sheet.logTitle:ClearAllPoints()
-	sheet.logTitle:SetPoint("TOPLEFT", self, "TOPLEFT", m, -(y + TILE_H + GAP))
-	local listTop = y + TILE_H + GAP + 18
+	sheet.logTitle:SetPoint("TOPLEFT", self, "TOPLEFT", m, -(y + tileH + GAP))
+	local listTop = y + tileH + GAP + 18
 	sheet.list:ClearAllPoints()
 	sheet.list:SetPoint("TOPLEFT", self, "TOPLEFT", m, -listTop)
 	sheet.list:Resize(leftW, height - listTop - m)
@@ -408,7 +424,7 @@ local function Layout(self, width, height)
 	for index, bar in ipairs(chart.bars) do
 		bar:ClearAllPoints()
 		bar:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", (index - 1) * barW, 0)
-		bar:SetSize(math.max(2, barW - 2), math.max(2, BAR_H * (bar.height or 0.2)))
+		bar:SetSize(math.max(2, barW - 2), math.max(2, BAR_H * (bar.share or 0.2)))
 	end
 	for index, mark in ipairs(chart.marks) do
 		mark:ClearAllPoints()
@@ -471,6 +487,9 @@ local function Layout(self, width, height)
 	sheet.note:ClearAllPoints()
 	sheet.note:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -10)
 	sheet.note:SetWidth(rightW)
+	-- (a short window: the word on sure sales leaves, the plan's floor says the same)
+	local used = y + dayH + GAP + cy + 8 + 10 + U.Measure(sheet.note, "GetStringHeight", 24)
+	sheet.note:SetShown(used <= height - m)
 end
 
 local function Create()
