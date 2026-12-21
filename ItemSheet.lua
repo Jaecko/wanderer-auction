@@ -100,34 +100,8 @@ local function Words(parent, template, role, justify)
 	return text
 end
 
--- A small box: its title in capitals, a value, a line under it.
-local function Stat(parent)
-	local box = Skin.Panel(parent)
-	box.caps = Skin.Caps(box, "")
-	box.caps:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -8)
-	box.caps:SetPoint("RIGHT", box, "RIGHT", -8, 0)
-	box.caps:SetJustifyH("LEFT")
-	box.caps:SetWordWrap(true)
-	box.value = Words(box, "GameFontHighlightLarge")
-	box.value:SetPoint("TOPLEFT", box.caps, "BOTTOMLEFT", 0, -4)
-	box.line = Words(box, "GameTooltipTextSmall", "muted")
-	box.line:SetPoint("TOPLEFT", box.value, "BOTTOMLEFT", 0, -3)
-	box.line:SetPoint("RIGHT", box, "RIGHT", -8, 0)
-	box.line:SetWordWrap(true)
-	if box.line.SetMaxLines then box.line:SetMaxLines(3) end
-	function box:Set(caps, value, line, role)
-		self.caps:SetText(Skin.GameWindows() and caps or U.Upper(caps))
-		self.value:SetText(value or "")
-		self.value:SetTextColor(Skin.RGB(role or "text"))
-		self.line:SetText(line or "")
-	end
-	-- (as tall as its words need, once laid at its width)
-	function box:Need()
-		return 8 + U.Measure(self.caps, "GetStringHeight", 12) + 4 + U.Measure(self.value, "GetStringHeight", 18) + 3
-			+ (self.line:GetText() ~= "" and U.Measure(self.line, "GetStringHeight", 12) or 0) + 10
-	end
-	return box
-end
+-- A small box: its title in capitals, a value, a line under it (the kit's, API 36).
+local function Stat(parent) return Skin.StatBox(parent) end
 
 local function Money(copper) return U.Coins(math.floor((tonumber(copper) or 0) + 0.5)) end
 
