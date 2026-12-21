@@ -1,6 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
+
 -- Buying, as the game's own auction house: on the left, its categories and
 -- their subcategories (the game's own list, else the item classes: weapons by
 -- type, armor by type and slot...), the one chosen in gold; at the top, the
@@ -18,6 +19,7 @@ local L = ns.L
 local W = Wanderer
 local U = W and W.Util
 local Skin = W and W.Skin
+local TOTAL_AT, ALL_AT = 250, 142 -- the total's place after how many; where the All button starts (less, number, more)
 local Safe, Clean = U and U.Safe, U and U.Clean
 local AH = ns.AH
 
@@ -460,6 +462,11 @@ function Update()
 	local available = Available()
 	detail.allButton:SetText(L.ALL_COUNT:format(available))
 	detail.allButton:Fit()
+	-- (the total never under the All button: pushed after it when its number grows long)
+	local from = detail.allButton:GetLeft() and detail.qty:GetLeft() and detail.allButton:GetLeft() - detail.qty:GetLeft() or ALL_AT
+	local at = math.max(TOTAL_AT, math.floor(from + detail.allButton:GetWidth() + 18 + 0.5))
+	detail.totalCaps:ClearAllPoints()
+	detail.totalCaps:SetPoint("TOPLEFT", detail.qty, "TOPLEFT", at, 0)
 	-- The total, big; the price of each when several; what is missing in red when you cannot pay.
 	if offer.enough then
 		detail.total:SetText(U.Coins(offer.total))
@@ -1200,8 +1207,9 @@ local function Build(page)
 	Skin.Tooltip(detail.amount, function() return (U.UsingPad and U.UsingPad()) and { L.HOW_MANY, L.HOW_MANY_PAD } or nil end, "ANCHOR_TOP")
 	-- The total, big, and under it what each costs (or what is missing).
 	local totalCaps = Skin.Caps(main, L.TOTAL_LABEL)
-	-- (the total beside how many, so that the auctions have the room)
-	totalCaps:SetPoint("TOPLEFT", qty, "TOPLEFT", 250, 0)
+	-- (the total beside how many, so that the auctions have the room; after the All button, however long its number)
+	totalCaps:SetPoint("TOPLEFT", qty, "TOPLEFT", TOTAL_AT, 0)
+	detail.totalCaps, detail.qty = totalCaps, qty
 	detail.total = Skin.Text(main, "GameTooltipHeaderText", "text")
 	if Skin.FONT and Skin.FONT.xl and detail.total.SetFontObject then detail.total:SetFontObject(Skin.FONT.xl) end
 	detail.total:SetPoint("TOPLEFT", totalCaps, "BOTTOMLEFT", 0, -4)

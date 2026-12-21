@@ -640,41 +640,67 @@ ns.public = {
 	end,
 }
 
--- Over an item, its price at the auction house (an option).
+-- Shift over an item priced: when and where to sell it, as the Sell page says (the sales book: the merchant or the
+-- auction house with the deposits it risks; Wanderer Market: the hour, the chance it sells, where its price goes).
+-- withBook: the sales book's line (not when the copies back already said it). { { text, tone } }.
+local function Advice(link, price, withBook)
+	local vendor = ns.Vendor(link)
+	local deposit = ns.DepositFor and ns.DepositFor(link) or nil
+	local out, mood = {}, nil
+	if withBook then
+		local said
+		said, mood = ns.VerdictText(link, vendor, price, nil, deposit, 1)
+		if type(said) == "string" then out[#out + 1] = { said:match("^[^\n]+"), mood } end
+	end
+	local market, how
+	if ns.MarketText then market, how = ns.MarketText(link, vendor, price, deposit, mood == "bad") end
+	if market then out[#out + 1] = { market, how } end
+	return out
+end
+
+-- Over an item: Auction's block, apart from the rest of the tooltip under its title: the price (the freshest of
+-- yours and Wanderer Market's, an option) and how many sell in a day, the shopping list, the copies that came back
+-- unsold; with Shift, when and where to sell (else a word says Shift tells it).
 function ns.InitTooltip()
 	U.OnItemTooltip(function(tooltip, id)
 		-- (the addon switched off: nothing of it over items either)
 		if not ns.On() then return false end
-		local added = false
-		-- On your shopping list: how many you carry, how many it wants.
-		local entry = id and ns.Shopping()[id]
-		if entry then
-			local gold = W.Skin.COLORS.gold
-			tooltip:AddLine((entry.keep and L.TOOLTIP_KEEP or L.TOOLTIP_SHOPPING):format(Carried(id), entry.count or 1), gold[1], gold[2], gold[3])
-			added = true
-		end
-		-- Came back unsold before: each copy's story, and what to do with it.
+		local lines, Skin = {}, W.Skin
+		local function Add(text, tone, wrap) lines[#lines + 1] = { text, tone, wrap } end
 		local shown, link = pcall(function() return select(2, tooltip:GetItem()) end)
 		if not (shown and type(link) == "string" and U.ItemID(link) == id) then link = id end
-		for _, line in ipairs(id and ns.TooltipCopies and ns.TooltipCopies(link) or {}) do
-			local warn = W.Skin.COLORS.gold
-			tooltip:AddLine(line, warn[1], warn[2], warn[3])
-			added = true
-		end
 		-- (the price first: most items have none, nothing more asked then)
-		-- (the freshest of yours, seen at the auction house, and Wanderer Market's of the hour)
 		local price, age, sold = ns.FreshPrice(id)
 		local settings = price and ns.Settings()
-		if settings and settings.tooltip then
-			local blue = W.Skin.COLORS.blue
-			tooltip:AddLine(L.TOOLTIP_LINE:format(U.Coins(price), ns.Age(age)), blue[1], blue[2], blue[3])
-			if sold then
-				local count = BreakUpLargeNumbers and BreakUpLargeNumbers(sold) or tostring(sold)
-				tooltip:AddLine(L.TOOLTIP_SOLD:format(count), blue[1], blue[2], blue[3])
-			end
-			added = true
+		local priced = settings and settings.tooltip and price
+		if priced then
+			Add(L.TOOLTIP_PRICE:format(U.Coins(price), ns.Age(age)), "blue")
+			if sold then Add(L.TOOLTIP_SOLD:format(BreakUpLargeNumbers and BreakUpLargeNumbers(sold) or tostring(sold)), "blue") end
 		end
-		return added
+		-- On your shopping list: how many you carry, how many it wants.
+		local entry = id and ns.Shopping()[id]
+		if entry then Add((entry.keep and L.TOOLTIP_KEEP or L.TOOLTIP_SHOPPING):format(Carried(id), entry.count or 1), "gold") end
+		-- Came back unsold before: each copy's story, and what to do with it.
+		local copies = id and ns.TooltipCopies and ns.TooltipCopies(link) or nil
+		for _, line in ipairs(copies or {}) do Add(line, "gold", true) end
+		-- When and where to sell: with Shift (a quiet word says so when there is something to tell).
+		if priced and type(link) == "string" then
+			local advice = Advice(link, price, not (copies and copies[1]))
+			if advice[1] then
+				if IsShiftKeyDown and IsShiftKeyDown() then
+					for _, line in ipairs(advice) do Add(line[1], line[2] or "text", true) end
+				else
+					Add(L.TOOLTIP_SHIFT, "muted")
+				end
+			end
+		end
+		if not lines[1] then return false end
+		if U.TooltipBlock then U.TooltipBlock(tooltip, L.TOOLTIP_TITLE) end
+		for _, line in ipairs(lines) do
+			local r, g, b = Skin.RGB(line[2])
+			tooltip:AddLine(line[1], r, g, b, line[3] and true or nil)
+		end
+		return true
 	end)
 end
 

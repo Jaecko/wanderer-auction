@@ -536,6 +536,7 @@ function UpdateSale()
 	detail.usual:SetText(table.concat(words, "  ·  "))
 	-- The money.
 	local deposit = Deposit(selected, Duration(), quantity)
+	if deposit and deposit > 0 and ns.NoteDeposit then ns.NoteDeposit(selected.link, Duration(), deposit / math.max(1, quantity)) end
 	detail.total:SetText(price > 0 and U.Coins(price * quantity) or "")
 	detail.net:SetText(price > 0 and U.Coins(ns.Net(price * quantity)) or "")
 	-- (the cut: a neutral auction house takes more)

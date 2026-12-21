@@ -27,6 +27,7 @@ local function Book()
 	book.seen = type(book.seen) == "table" and book.seen or {}
 	book.boxes = type(book.boxes) == "table" and book.boxes or {}
 	book.mail = type(book.mail) == "table" and book.mail or {}
+	book.rates = type(book.rates) == "table" and book.rates or {} -- duration -> a deposit against the merchant's price
 	return book
 end
 
@@ -181,6 +182,13 @@ function ns.Posted(link, name, quantity, deposit, have, duration)
 	local hands = Hands(item, true)
 	local ends = HOURS[duration] and time() + HOURS[duration] * 3600 or nil
 	local each = (tonumber(deposit) or 0) / quantity
+	-- (what a deposit costs, kept for an advice away from the auction house: this item's, and the house's rate
+	-- against the merchant's price for this duration)
+	if each > 0 then
+		item.postDeposit = each
+		local vendor = ns.Vendor(link)
+		if vendor > 0 and duration then Book().rates[tostring(duration)] = each / vendor end
+	end
 	-- (the copy that cost least goes up again first: the others are the merchant's)
 	table.sort(hands.pool, function(a, b) return a.lost < b.lost end)
 	-- (a copy never listed among them goes first: those back are for the advice to settle)
@@ -352,6 +360,26 @@ local function Story(copy)
 	if copy.times == 0 then return L.LEDGER_FRESH:format(copy.n) end
 	if copy.lost <= 0 then return L.LEDGER_UNKNOWN:format(copy.n, copy.times) end
 	return L.LEDGER_COPY:format(copy.n, copy.times, U.Coins(math.floor(copy.lost * copy.n + 0.5)))
+end
+
+-- A deposit the game told for one (the Sell page, the auction house open): the house's rate kept for the duration.
+function ns.NoteDeposit(link, duration, each)
+	each = tonumber(each) or 0
+	local vendor = ns.Vendor(link)
+	if each > 0 and vendor > 0 and duration then Book().rates[tostring(duration)] = each / vendor end
+end
+
+-- A deposit for one, away from the auction house: the one this item cost when last posted or back, else the rate
+-- your other sales paid for the duration you post for, times its merchant price; nil when nothing was ever posted.
+function ns.DepositFor(link)
+	local item = ns.History(link)
+	local each = item and (item.postDeposit or item.lastDeposit)
+	if each and each > 0 then return each end
+	local settings = ns.Settings and ns.Settings()
+	local rate = Book().rates[tostring(settings and settings.duration or "2")]
+	local vendor = ns.Vendor(link)
+	if rate and vendor > 0 then return vendor * rate end
+	return nil
 end
 
 -- The advice for the copies you hold, in words, and its tone. deposit: for one; quantity: how many go up.
