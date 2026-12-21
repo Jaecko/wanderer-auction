@@ -527,21 +527,30 @@ end
 function ns.ItemSheetWindow() return window end -- (tests)
 
 -- The reminder --------------------------------------------------------------------------------------------------------
--- At the hour advised, today, a notice; a click opens the sheet. Kept in the character's saved data, said once.
+-- At the hour advised (its next coming: later today, else tomorrow), a notice; a click opens the sheet. Kept in the
+-- character's saved data, said once; one missed by more than half a day (you were away) is dropped.
 
 local ticker
+local MISSED = 12 * 3600
 local function Reminders()
 	local db = ns.DB()
 	db.reminders = type(db.reminders) == "table" and db.reminders or {}
 	return db.reminders
 end
+-- The next time the clock shows this hour (now when it is this hour already).
+local function NextHour(hour)
+	local now = date("*t")
+	local at = time({ year = now.year, month = now.month, day = now.day, hour = hour, min = 0, sec = 0 })
+	if hour < now.hour then at = at + 24 * 3600 end
+	return at
+end
 local function Check()
-	local today, hour = date("%Y-%m-%d"), tonumber(date("%H")) or 0
+	local now = time()
 	local left = false
 	for id, when in pairs(Reminders()) do
-		if type(when) ~= "table" or when.day ~= today then
+		if type(when) ~= "table" or type(when.at) ~= "number" or now > when.at + MISSED then
 			Reminders()[id] = nil
-		elseif hour >= when.hour then
+		elseif now >= when.at then
 			Reminders()[id] = nil
 			local name = U.ItemName(id) or "?"
 			W.Toast(L.REMIND_TITLE, L.REMIND_TEXT:format(name), { onClick = function() ns.ShowItemSheet(when.link or id) end, hint = L.REMIND_HINT, id = "auctionRemind" .. id })
@@ -558,7 +567,7 @@ end
 function ns.RemindSale(link, hour)
 	local id = U.ItemID(link) or tonumber(link)
 	if not (id and hour) then return end
-	Reminders()[id] = { hour = hour, day = date("%Y-%m-%d"), link = type(link) == "string" and link or nil }
+	Reminders()[id] = { at = NextHour(hour), hour = hour, link = type(link) == "string" and link or nil }
 	W.Print(L.REMIND_SET:format(U.ItemName(id) or "?", hour))
 	Watch()
 end

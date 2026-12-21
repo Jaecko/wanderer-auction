@@ -170,7 +170,12 @@ function ns.Market(id, beforeToday)
 	local seen = DB().prices[PriceKey(id) or -1]
 	local days = seen and seen.days
 	-- (never seen here: Wanderer Market's price of the hour, when it is there)
-	if not (days and days[1]) then return not beforeToday and ns.MarketPrice and ns.MarketPrice(id) or nil end
+	if not (days and days[1]) then
+		if beforeToday or not ns.MarketPrice then return nil end
+		local price, age = ns.MarketPrice(id)
+		-- (a figure older than two days is no longer an observed price)
+		return price and age <= 2 * DAY and price or nil
+	end
 	local today = math.floor(time() / DAY)
 	local sum, weight = 0, 0
 	for _, day in ipairs(days) do

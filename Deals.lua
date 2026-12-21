@@ -155,12 +155,19 @@ local function Gather()
 	end)
 end
 
+-- Whether an item has its search coming: the one being asked, or one in the queue.
+local function Pending(id)
+	if sent and sent.id == id then return true end
+	for _, q in ipairs(queue) do if q == id then return true end end
+	return false
+end
+
 -- Where an item stands: a chip and its tone.
 local function State(id)
 	local deal = found[id]
 	if sent and sent.id == id then return L.DEAL_LOOKING, "grey" end
-	-- (no answer yet, asked or still waiting its turn: never a blank chip, never a verdict)
-	if deal == nil then return L.DEAL_WAITING, "grey" end
+	-- (no answer yet: "waiting" only when queued; nothing asked (auction house closed): a neutral dash)
+	if deal == nil then return Pending(id) and L.DEAL_WAITING or "-", "grey" end
 	if deal == false then return L.DEAL_NO_ANSWER, "grey" end
 	if deal.gain > 0 then return L.DEAL_GAIN:format(U.Coins(deal.gain)), "green" end
 	return L.DEAL_NOTHING, "grey"
@@ -478,9 +485,11 @@ function DrawDetail()
 		detail.bet:SetText(some and L.DEAL_BET_NONE or "")
 	end
 	local why, waitingWords
-	if sent and sent.id == entry.id or (found[entry.id] == nil) then
+	if Pending(entry.id) then
 		why = L.DEAL_LOOKING_LONG
 		waitingWords = L.LOADING_DEALS
+	elseif deal == nil then
+		why = "" -- (nothing asked yet: no loading state)
 	elseif deal == false then
 		why = L.DEAL_NO_ANSWER_LONG
 	elseif not some then
@@ -663,11 +672,7 @@ function ns.RefreshDeals()
 	if Visible() then
 		Gather()
 		for id in pairs(ns.Deals()) do
-			if found[id] == nil and not (sent and sent.id == id) then
-				local waiting = false
-				for _, q in ipairs(queue) do if q == id then waiting = true end end
-				if not waiting then queue[#queue + 1] = id end
-			end
+			if found[id] == nil and not Pending(id) then queue[#queue + 1] = id end
 		end
 		Pump()
 		Draw()
