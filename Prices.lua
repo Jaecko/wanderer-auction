@@ -691,6 +691,21 @@ function ns.InitTooltip()
 			if advice[1] then
 				if IsShiftKeyDown and IsShiftKeyDown() then
 					for _, line in ipairs(advice) do Add(line[1], line[2] or "text", true) end
+					-- (the whole house, Wanderer Market's: what is listed, its prices, its day; the sheet's words)
+					local m = ns.MarketItem and ns.MarketItem(id)
+					if m and (m.listed or m.low) then
+						local function Count(n) return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n) end
+						local function Line(...)
+							local parts = {}
+							for index = 1, select("#", ...) do local part = select(index, ...) if part then parts[#parts + 1] = part end end
+							if parts[1] then Add(table.concat(parts, "  \194\183  "), "soft") end
+						end
+						Add(L.SHEET_HOUSE, "muted")
+						Line(m.listed and (L.SHEET_LISTED .. " " .. Count(m.listed)), m.auctions and L.SHEET_AUCTIONS:format(Count(m.auctions)))
+						Line(m.low and (L.SHEET_LOW .. " " .. U.Coins(m.low)), m.median and L.SHEET_MEDIAN:format(U.Coins(m.median)))
+						Line(m.change and (L.SHEET_DAY_CHANGE .. " " .. (m.change > 0 and "+" or "") .. m.change .. " %"),
+							m.average and L.SHEET_AVERAGE:format(U.Coins(m.average)))
+					end
 				else
 					Add(L.TOOLTIP_SHIFT, "muted")
 				end

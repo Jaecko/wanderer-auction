@@ -61,16 +61,19 @@ local function Moment(item, hour)
 	return "any", 0, hours
 end
 
--- For an item's sheet (ItemSheet.lua): the companion's figures of an item (chance, trend, price, sold, its hours when
--- whole) and their age; and when to sell it at this hour (Moment's words, its gain, the hours). Nil without them.
+-- For an item's sheet (ItemSheet.lua) and its tooltip: the companion's figures of an item (chance, trend, price, sold,
+-- its hours when whole; the whole house: low, median, listed, auctions, change, average) and their age; and when to sell it at this hour (Moment's words, its gain, the hours). Nil without them.
 function ns.MarketItem(id)
 	local data, age = Data()
 	local item = data and tonumber(id) and data.items[tonumber(id)]
 	if type(item) ~= "table" then return nil end
 	local chance = type(item.chance) == "number" and item.chance > 0 and math.min(item.chance, 100) or nil
+	local function Count(key) return type(item[key]) == "number" and item[key] > 0 and math.floor(item[key]) or nil end
+	-- (the whole house: lowest and median prices, quantity and auctions listed, the change in a day, the average sale)
 	return { chance = chance, trend = age <= TREND_FOR and type(item.trend) == "number" and item.trend or nil,
-		price = type(item.price) == "number" and item.price > 0 and item.price or nil,
-		sold = type(item.sold) == "number" and item.sold > 0 and item.sold or nil, hours = Hours(item) }, age
+		price = Count("price"), sold = Count("sold"), hours = Hours(item), low = Count("low"), median = Count("median"),
+		listed = Count("listed"), auctions = Count("auctions"), average = Count("average"),
+		change = type(item.change) == "number" and math.floor(item.change + 0.5) or nil }, age
 end
 function ns.MarketMoment(id, hour)
 	local data = Data()

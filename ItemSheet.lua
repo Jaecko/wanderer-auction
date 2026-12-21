@@ -228,6 +228,21 @@ local function Fill(self)
 	sheet.tiles[3]:Set(L.SHEET_LOST, Money(lost), L.SHEET_LOST_LINE:format(back), lost > 0 and "bad" or "text")
 	local better = earned - sold * plan.vendor - lost
 	sheet.tiles[4]:Set(L.SHEET_BETTER, (better >= 0 and "+ " or "- ") .. Money(math.abs(better)), L.SHEET_BETTER_LINE, better >= 0 and "gold" or "bad")
+	-- The whole house (Wanderer Market): hidden without its figures.
+	local market0 = ns.MarketItem and ns.MarketItem(id)
+	local houseShown = market0 ~= nil and (market0.listed or market0.low or market0.sold) ~= nil
+	sheet.houseTitle:SetShown(houseShown)
+	for _, box in ipairs(sheet.house4) do box:SetShown(houseShown) end
+	if houseShown then
+		local m0 = market0
+		local function Count(n) return n and (BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n)) or "-" end
+		sheet.house4[1]:Set(L.SHEET_LISTED, Count(m0.listed), m0.auctions and L.SHEET_AUCTIONS:format(Count(m0.auctions)) or "")
+		sheet.house4[2]:Set(L.SHEET_LOW, m0.low and Money(m0.low) or "-", m0.median and L.SHEET_MEDIAN:format(Money(m0.median)) or "", "blue")
+		local change = m0.change
+		sheet.house4[3]:Set(L.SHEET_DAY_CHANGE, change and ((change > 0 and "+ " or change < 0 and "- " or "") .. math.abs(change) .. " %") or "-",
+			m0.average and L.SHEET_AVERAGE:format(Money(m0.average)) or "", change and (change > 0 and "good" or change < 0 and "bad") or "text")
+		sheet.house4[4]:Set(L.SHEET_SELLS, m0.sold and L.SHEET_PER_DAY:format(Count(m0.sold)) or "-", m0.chance and L.MARKET_CHANCE:format(m0.chance) or "")
+	end
 	sheet.log = type(item.log) == "table" and item.log or {}
 	sheet.list.empty:SetText(L.SHEET_NO_LOG)
 	sheet.list.empty:SetShown(#sheet.log == 0)
@@ -241,7 +256,8 @@ local function Fill(self)
 	if market and market.trend and math.abs(market.trend) >= 15 then
 		more[#more + 1] = Skin.Colorize((market.trend > 0 and L.MARKET_UP or L.MARKET_DOWN):format(math.abs(market.trend)), market.trend > 0 and "good" or "bad")
 	end
-	if plan.chance then more[#more + 1] = (plan.yours and L.SHEET_CHANCE_YOURS or L.MARKET_CHANCE):format(plan.chance) end
+	-- (the house's chance is in its row; yours, without Wanderer Market, here)
+	if plan.chance and plan.yours then more[#more + 1] = L.SHEET_CHANCE_YOURS:format(plan.chance) end
 	sheet.trend:SetText(table.concat(more, "  "))
 	-- The plan.
 	local card = sheet.plan
@@ -311,6 +327,10 @@ local function Build(self)
 	sheet.sub:SetWordWrap(false)
 	sheet.have, sheet.house, sheet.merchant = Stat(self), Stat(self), Stat(self)
 	sheet.tiles = { Stat(self), Stat(self), Stat(self), Stat(self) }
+	-- (the whole house beside yours: what is listed, its prices, its day, how it sells)
+	sheet.yoursTitle = Skin.Caps(self, L.SHEET_YOURS, "label")
+	sheet.houseTitle = Skin.Caps(self, L.SHEET_HOUSE, "label")
+	sheet.house4 = { Stat(self), Stat(self), Stat(self), Stat(self) }
 	-- The history.
 	sheet.logTitle = Skin.Caps(self, L.SHEET_LOG_TITLE, "label")
 	sheet.list = Skin.Table(self, {
@@ -395,6 +415,9 @@ local function Layout(self, width, height)
 	-- Two columns: what happened (left), the day and the plan (right).
 	local rightW = math.floor(inner * 0.4)
 	local leftW = inner - rightW - GAP
+	sheet.yoursTitle:ClearAllPoints()
+	sheet.yoursTitle:SetPoint("TOPLEFT", self, "TOPLEFT", m, -y)
+	y = y + 18
 	local tileW = math.floor((leftW - 3 * 8) / 4)
 	local tileH = TILE_H
 	for _, tile in ipairs(sheet.tiles) do tile:SetWidth(tileW) end
@@ -404,9 +427,24 @@ local function Layout(self, width, height)
 		tile:SetSize(tileW, tileH)
 		tile:SetPoint("TOPLEFT", self, "TOPLEFT", m + (index - 1) * (tileW + 8), -y)
 	end
+	-- (the whole house's row under yours, when Wanderer Market gives it)
+	local below = y + tileH + GAP
+	sheet.houseTitle:ClearAllPoints()
+	sheet.houseTitle:SetPoint("TOPLEFT", self, "TOPLEFT", m, -below)
+	if sheet.houseTitle:IsShown() then
+		local houseH = TILE_H
+		for _, box in ipairs(sheet.house4) do box:SetWidth(tileW) end
+		for _, box in ipairs(sheet.house4) do houseH = math.max(houseH, math.ceil(box:Need())) end
+		for index, box in ipairs(sheet.house4) do
+			box:ClearAllPoints()
+			box:SetSize(tileW, houseH)
+			box:SetPoint("TOPLEFT", self, "TOPLEFT", m + (index - 1) * (tileW + 8), -(below + 18))
+		end
+		below = below + 18 + houseH + GAP
+	end
 	sheet.logTitle:ClearAllPoints()
-	sheet.logTitle:SetPoint("TOPLEFT", self, "TOPLEFT", m, -(y + tileH + GAP))
-	local listTop = y + tileH + GAP + 18
+	sheet.logTitle:SetPoint("TOPLEFT", self, "TOPLEFT", m, -below)
+	local listTop = below + 18
 	sheet.list:ClearAllPoints()
 	sheet.list:SetPoint("TOPLEFT", self, "TOPLEFT", m, -listTop)
 	sheet.list:Resize(leftW, height - listTop - m)

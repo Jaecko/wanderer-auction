@@ -522,6 +522,16 @@ local LOCALES = {
 		LOADING_DEALS = "Looking at the offers",
 		LOADING_SEARCH = "Looking at the prices",
 		LOADING_BUYERS = "Looking at the buyers",
+		SHEET_YOURS = "Your sales",
+		SHEET_HOUSE = "The whole auction house",
+		SHEET_LISTED = "On sale",
+		SHEET_AUCTIONS = "%s auctions",
+		SHEET_LOW = "Lowest price",
+		SHEET_MEDIAN = "median %s",
+		SHEET_DAY_CHANGE = "Over 24 h",
+		SHEET_AVERAGE = "average sale %s",
+		SHEET_SELLS = "Sells",
+		SHEET_PER_DAY = "%s a day",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).
