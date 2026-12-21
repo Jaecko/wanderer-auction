@@ -61,6 +61,24 @@ local function Moment(item, hour)
 	return "any", 0, hours
 end
 
+-- For an item's sheet (ItemSheet.lua): the companion's figures of an item (chance, trend, price, sold, its hours when
+-- whole) and their age; and when to sell it at this hour (Moment's words, its gain, the hours). Nil without them.
+function ns.MarketItem(id)
+	local data, age = Data()
+	local item = data and tonumber(id) and data.items[tonumber(id)]
+	if type(item) ~= "table" then return nil end
+	local chance = type(item.chance) == "number" and item.chance > 0 and math.min(item.chance, 100) or nil
+	return { chance = chance, trend = age <= TREND_FOR and type(item.trend) == "number" and item.trend or nil,
+		price = type(item.price) == "number" and item.price > 0 and item.price or nil,
+		sold = type(item.sold) == "number" and item.sold > 0 and item.sold or nil, hours = Hours(item) }, age
+end
+function ns.MarketMoment(id, hour)
+	local data = Data()
+	local item = data and tonumber(id) and data.items[tonumber(id)]
+	if type(item) ~= "table" then return nil end
+	return Moment(item, hour)
+end
+
 -- The advice in words, and its tone. price, vendor, deposit: for one. merchant: the sales book says the merchant
 -- already (no word then on the hour to sell here).
 local function Words(link, vendor, price, deposit, merchant)

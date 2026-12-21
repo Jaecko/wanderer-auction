@@ -167,9 +167,14 @@ local function StartBid(buyout)
 end
 ns.StartBid = StartBid
 
--- What a merchant gives for one, and the least price that brings more here once the cut is taken.
+-- What a merchant gives for one, and the least price that brings more here once the cut and the deposit are taken
+-- (the deposit as the sales book knows it: this item's, else your sales' rate; none known yet: the cut alone).
 local function Vendor(entry) return ns.Vendor(entry.link) end
-local function MerchantLine(entry) return ns.Floor(Vendor(entry)) end
+local function MerchantLine(entry)
+	local vendor = Vendor(entry)
+	if vendor <= 0 then return 0 end
+	return ns.Floor(vendor + (ns.DepositFor and ns.DepositFor(entry.link) or 0))
+end
 -- The least price advised: above the merchant's line, whole; for an item, one step more and its starting bid
 -- above the line too.
 local function Least(entry)
@@ -949,9 +954,14 @@ local function Build(page)
 	detail.icon:EnableMouse(true)
 	detail.icon:HookScript("OnReceiveDrag", Take)
 	for _, shown in ipairs({ list, levelsList }) do shown:EachRow(function(row) row:HookScript("OnReceiveDrag", Take) end) end
+	-- (the item's sheet, at the right of its name: its sales, what it cost and brought, a plan to sell it)
+	detail.sheet = W.Skin.SmallButton(frame, L.SHEET_BUTTON, function()
+		if selected and ns.ShowItemSheet then ns.ShowItemSheet(selected.link or selected.id) end
+	end, L.SHEET_BUTTON_DESC)
+	detail.sheet:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
 	detail.name = W.Skin.CreateText(frame, "GameFontNormalLarge")
 	detail.name:SetPoint("TOPLEFT", detail.icon, "TOPRIGHT", 10, -2)
-	detail.name:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
+	detail.name:SetPoint("RIGHT", detail.sheet, "LEFT", -8, 0)
 	detail.name:SetJustifyH("LEFT")
 	detail.sub = Skin.Text(frame, "GameTooltipTextSmall", "muted")
 	detail.sub:SetPoint("TOPLEFT", detail.name, "BOTTOMLEFT", 0, -4)

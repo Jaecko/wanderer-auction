@@ -597,6 +597,8 @@ end)
 -- For the other addons (Wanderer Bags): the price of an item by its link, and its age in days (switched off:
 -- none, as everything else here). Given as WandererAuction by Init only.
 ns.public = {
+	-- An item's sheet: its sales, what it cost and brought, its price through the day, a plan to sell it (ItemSheet.lua).
+	ShowItemSheet = function(link) if ns.ShowItemSheet then ns.ShowItemSheet(link) end end,
 	Price = function(link)
 		if not (ns.On and ns.On()) then return nil end
 		-- (Wanderer Market's price of the hour when fresher than yours: the bags' values as the house is now)

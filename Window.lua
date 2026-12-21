@@ -657,6 +657,7 @@ function ns.Init()
 	-- (each file's events, hooks and town line, the table for the other addons: only now)
 	ns.Start()
 	ns.InitTooltip()
+	if ns.InitItemSheet then ns.InitItemSheet() end
 	SLASH_WANDERERAUCTION1 = "/wauction"
 	-- ("/wauction debug": a debug session on or off, "/wauction debug clear": emptied; see Debug.lua)
 	SlashCmdList.WANDERERAUCTION = function(text)
@@ -664,6 +665,12 @@ function ns.Init()
 		if word and word:lower() == "debug" and ns.DebugCommand then return ns.DebugCommand(rest) end
 		if word and word:lower() == "gear" and ns.GearReport then return ns.GearReport() end
 		if word and (word:lower() == "bilan" or word:lower() == "sales") then return ns.LedgerReport() end
+		-- ("/wauction fiche <item's link>": the item's sheet; Shift+click an item to write its link)
+		if word and (word:lower() == "fiche" or word:lower() == "sheet") then
+			local link = rest:match("|H(item:[^|]+)|h") and rest:match("(|c%x+|Hitem:.-|h|r)") or tonumber(rest)
+			if link then return ns.ShowItemSheet(link) end
+			return W.Print(L.SHEET_HOW)
+		end
 		-- ("/wauction buy": purchases made from Wanderer or in the game's window; "/wauction buy retry": from Wanderer again)
 		if word and (word:lower() == "buy" or word:lower() == "achat") then
 			if rest:lower() == "retry" then return ns.BuyRetry() end

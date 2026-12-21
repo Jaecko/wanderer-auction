@@ -110,6 +110,18 @@ local function Hands(item, claim)
 	return mine, shared
 end
 
+-- What happened to an item, in order, for its sheet (ItemSheet.lua): { t (when), k ("post", "sold", "back", "cancel",
+-- "merchant"), n (how many), p (each: asked when posted, fetched net when sold, the merchant's), d (deposit: paid when
+-- posted, lost when back), h (hours it was up for), who (the character) }, the last LOG_MOST kept.
+local LOG_MOST = 60
+local function Note(item, kind, n, each, deposit, hours)
+	item.log = type(item.log) == "table" and item.log or {}
+	local who = Clean(Safe(UnitName, "player"))
+	item.log[#item.log + 1] = { t = time(), k = kind, n = tonumber(n) or 1, p = each and math.floor(each + 0.5) or nil,
+		d = deposit and deposit > 0 and math.floor(deposit + 0.5) or nil, h = hours, who = who }
+	while #item.log > LOG_MOST do table.remove(item.log, 1) end
+end
+
 function ns.History(link)
 	local key = Key(link)
 	return key and Item(key) or nil
@@ -173,7 +185,7 @@ local function KeepLink(item, link)
 end
 
 -- have: how many copies you carried as you posted.
-function ns.Posted(link, name, quantity, deposit, have, duration)
+function ns.Posted(link, name, quantity, deposit, have, duration, asked)
 	local key = Key(link)
 	quantity = tonumber(quantity) or 1
 	if not key or quantity <= 0 then return end
@@ -204,6 +216,7 @@ function ns.Posted(link, name, quantity, deposit, have, duration)
 		hands.out[#hands.out + 1] = { n = batch.n, dep = each, lost = lost, times = batch.times, at = time(), ends = ends }
 	end
 	if type(name) == "string" and name ~= "" then Book().names[name] = key end
+	Note(item, "post", quantity, tonumber(asked), tonumber(deposit), HOURS[duration])
 end
 
 -- arrived: when the letter came (an hour after the sale at most). The lot it is about: one for sale then, the one that
@@ -214,6 +227,7 @@ function ns.Sold(link, quantity, earned, arrived)
 	local item = Item(key, true)
 	item.sold = item.sold + quantity
 	item.earned = item.earned + earned
+	Note(item, "sold", quantity, quantity > 0 and earned / quantity or nil)
 	arrived = arrived or time()
 	local function Rank(batch)
 		local other = (batch.at or 0) > arrived or (batch.ends and batch.ends < arrived - LETTER)
@@ -289,6 +303,7 @@ function ns.CameBack(link, quantity, arrived, canceled)
 	item.back = item.back + quantity
 	item.times = item.times + 1
 	item.lost = item.lost + now
+	Note(item, canceled and "cancel" or "back", quantity, nil, now)
 	return now
 end
 
@@ -296,6 +311,7 @@ end
 function ns.GaveUp(link, quantity)
 	local item = ns.History(link)
 	if not item then return end
+	Note(item, "merchant", quantity or 1, ns.Vendor(link))
 	local hands, shared = Hands(item)
 	if shared then return end
 	table.sort(hands.pool, function(a, b) return a.lost > b.lost end)
@@ -586,7 +602,7 @@ end
 
 -- Listening ---------------------------------------------------------------------------------------------------------
 
-local function Asked(location, duration, quantity, commodity)
+local function Asked(location, duration, quantity, commodity, each)
 	if not (location and ns.On()) then return end
 	local id = tonumber(Clean(Safe(C_Item and C_Item.GetItemID, location)))
 	if not id then return end
@@ -596,7 +612,8 @@ local function Asked(location, duration, quantity, commodity)
 	if commodity then deposit = Safe(AH.CalculateCommodityDeposit, id, duration, quantity)
 	else deposit = Safe(AH.CalculateItemDeposit, location, duration, quantity) end
 	pending = { link = link or id, duration = duration, name = Clean(Safe(C_Item and C_Item.GetItemName, location)), quantity = quantity,
-		deposit = tonumber(Clean(deposit)) or 0, have = tonumber(Clean(Safe(C_Item and C_Item.GetItemCount, id))), at = GetTime() }
+		deposit = tonumber(Clean(deposit)) or 0, have = tonumber(Clean(Safe(C_Item and C_Item.GetItemCount, id))), at = GetTime(),
+		each = tonumber(Clean(each)) }
 end
 
 ns.AtStart(function()
@@ -604,7 +621,10 @@ ns.AtStart(function()
 	if hooksecurefunc and type(C_AuctionHouse) == "table" then
 		for name, commodity in pairs({ PostItem = false, ConfirmPostItem = false, PostCommodity = true, ConfirmPostCommodity = true }) do
 			if C_AuctionHouse[name] then
-				hooksecurefunc(C_AuctionHouse, name, function(location, duration, quantity) Asked(location, duration, quantity, commodity) end)
+				-- (the price asked, each: a commodity's unit price, an item's buyout)
+				hooksecurefunc(C_AuctionHouse, name, function(location, duration, quantity, fourth, fifth)
+					Asked(location, duration, quantity, commodity, commodity and fourth or fifth)
+				end)
 			end
 		end
 	end
@@ -639,7 +659,7 @@ ns.AtStart(function()
 	events:SetScript("OnEvent", function(_, event)
 		if event == "MAIL_INBOX_UPDATE" then return ns.ReadSalesMail() end
 		if event == "BAG_UPDATE_DELAYED" then return ns.On() and ns.TrimHeld() end
-		if Posting() then ns.Posted(pending.link, pending.name, pending.quantity, pending.deposit, pending.have, pending.duration) end
+		if Posting() then ns.Posted(pending.link, pending.name, pending.quantity, pending.deposit, pending.have, pending.duration, pending.each) end
 		pending = nil
 	end)
 end)
