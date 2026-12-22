@@ -352,77 +352,13 @@ function ns.KeyLabel(button, word, main)
 end
 
 -- A price to type ---------------------------------------------------------------------------------------------
--- With a Wanderer of API 23: the kit's three boxes, gold, silver, copper (digits only, nothing else to type).
--- Before: one box for an amount: shown with its coins, typed as you like ("1.5" is 1g 50s; "1g50s", "75s", "30c" too,
--- see ns.ParseMoney); Enter keeps it, Escape gives the last one back. opts { width, height, big (the large
--- font), onChange(copper) (typed only), tip }. box:Set(copper) (never calls onChange), box:Get(), box.input.
+-- The kit's three boxes, gold, silver, copper. opts { width, height, big (the large font), onChange(copper) (typed
+-- only), tip }. box:Set(copper) (never calls onChange), box:Get(), box.input.
 function ns.PriceBox(parent, opts)
 	opts = opts or {}
-	if (W.API or 1) >= 23 and Skin.Money then
-		local box = Skin.Money(parent, function(copper, typed)
-			if typed and opts.onChange then opts.onChange(copper) end
-		end, { width = opts.width, height = opts.height, big = opts.big, tip = opts.tip })
-		return box
-	end
-	local box = CreateFrame("Frame", nil, parent)
-	box:SetSize(opts.width or 160, opts.height or 28)
-	box.value = 0
-	local input = Skin.CreateInput(box, nil, 24)
-	input:SetAllPoints()
-	if opts.big and Skin.FONT then input:SetFontObject(Skin.FONT.xl) end
-	input:SetTextInsets(10, 10, 0, 0)
-	box.input = input
-	local shown = Skin.Text(box, opts.big and "GameTooltipHeaderText" or "GameTooltipText", "text")
-	if opts.big and Skin.FONT and shown.SetFontObject then shown:SetFontObject(Skin.FONT.xl) end
-	shown:SetPoint("LEFT", box, "LEFT", 10, 0)
-	shown:SetPoint("RIGHT", box, "RIGHT", -10, 0)
-	if shown.SetWordWrap then shown:SetWordWrap(false) end
-	box.shown = shown
-	local before -- (the amount when the box was taken: Escape gives it back)
-	local function Show()
-		shown:SetText(U.Coins(box.value))
-		shown:SetShown(not input:HasFocus())
-	end
-	function box:Set(copper)
-		self.value = math.max(0, math.floor(tonumber(copper) or 0))
-		if input:HasFocus() then input:SetText(ns.MoneyText(self.value)) end
-		Show()
-	end
-	function box:Get() return self.value end
-	input:HookScript("OnEditFocusGained", function(self)
-		before = box.value
-		shown:Hide()
-		self:SetText(ns.MoneyText(box.value))
-		self:HighlightText()
-	end)
-	input:HookScript("OnEditFocusLost", function(self)
-		self:SetText("")
-		local gold = W.Skin.COLORS.gold
-		self.edges.Color(gold[1], gold[2], gold[3], 0.12)
-		Show()
-	end)
-	input:SetScript("OnTextChanged", function(self, typed)
-		if not typed then return end
-		local copper = ns.ParseMoney(self:GetText())
-		local bad = copper == nil and strtrim(self:GetText() or "") ~= ""
-		local c = Skin.COLORS[bad and "bad" or "gold"]
-		self.edges.Color(c[1], c[2], c[3], 0.55)
-		if copper and copper ~= box.value then
-			box.value = copper
-			if opts.onChange then opts.onChange(copper) end
-		end
-	end)
-	input:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-	input:SetScript("OnEscapePressed", function(self)
-		if before and before ~= box.value then
-			box.value = before
-			if opts.onChange then opts.onChange(before) end
-		end
-		self:ClearFocus()
-	end)
-	if opts.tip then Skin.Tooltip(input, opts.tip, "ANCHOR_TOP") end
-	Show()
-	return box
+	return Skin.Money(parent, function(copper, typed)
+		if typed and opts.onChange then opts.onChange(copper) end
+	end, { width = opts.width, height = opts.height, big = opts.big, tip = opts.tip })
 end
 
 -- An amount one step up or down (a controller's cross): 1 silver under 1 gold, 10 silver under 10 gold, 1 gold

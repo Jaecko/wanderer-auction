@@ -41,7 +41,7 @@ local detail = {}
 local posting -- the sale sent, waiting for the game's answer: { id, name, quantity, unit, at, ... }
 local look = { want = nil, sent = nil, at = 0, tries = 0 } -- the one search: wanted, sent (an entry), when, how often
 local LOOK_WAIT, LOOK_TRIES = 4, 3 -- seconds without an answer before asking again, and how often at most
-local Draw, DrawLevels, UpdateSale, Select, Pump -- (below)
+local Draw, DrawLevels, UpdateSale, Select, Pump, FitDetail -- (below)
 
 ns.sellDetail = detail -- (tests)
 
@@ -574,7 +574,59 @@ function UpdateSale()
 	else
 		detail.ahead:SetText("")
 	end
+	FitDetail()
 	ShowStrip()
+end
+
+-- The blocks of the item chosen, between its icon and the money card (which never moves): as much air as the height
+-- leaves; the lines above long (the sales book's advice), the air goes first, then the duration comes beside the
+-- quantity, or, too narrow for it, gives up its title.
+local GAPS, TIGHT = { 22, 10, 14 }, { 10, 6, 8 } -- over the price, the quantity and the duration
+function FitDetail()
+	local card = detail.card
+	local height = card and detail.frame:GetHeight() or 0
+	if height <= 0 then return end
+	local function High(text) return (text:GetText() or "") ~= "" and U.Measure(text, "GetStringHeight", 12) or 0 end
+	local caps, chips = High(detail.qtyCaps), detail.durations:GetHeight()
+	local used = 40 + caps + 6 + detail.priceBox:GetHeight() + 6 + High(detail.why) + 4 + High(detail.ahead) + 4 + High(detail.usual)
+		+ 6 + High(detail.verdict) + (detail.market and 6 + High(detail.market) or 0) + caps + 6 + detail.qtyBox:GetHeight()
+	local room = height - 58 - card:GetHeight() - 10 - used
+	local under = caps + 6 + chips
+	local beside, titled = false, true
+	local x = detail.qtyBox:GetWidth() + 8 + detail.max:GetWidth() + 24
+	if room < under + TIGHT[1] + TIGHT[2] + TIGHT[3] then
+		beside = x + detail.durations:GetWidth() <= detail.frame:GetWidth()
+		titled = beside
+		under = beside and (High(detail.what) > 0 and 6 + High(detail.what) or 0) or chips
+	end
+	local spare = room - under - GAPS[1] - GAPS[2] - (beside and 0 or GAPS[3])
+	local gaps = {}
+	for index = 1, 3 do
+		if spare >= 0 then
+			gaps[index] = GAPS[index] + math.min(detail.airMost or 0, math.floor(spare / 3))
+		else
+			local most = GAPS[1] + GAPS[2] - TIGHT[1] - TIGHT[2] + (beside and 0 or GAPS[3] - TIGHT[3])
+			gaps[index] = math.floor(GAPS[index] - (GAPS[index] - TIGHT[index]) * math.min(1, -spare / most))
+		end
+	end
+	detail.priceCaps:SetPoint("TOPLEFT", detail.icon, "BOTTOMLEFT", 0, -gaps[1])
+	detail.qtyCaps:SetPoint("TOPLEFT", detail.market or detail.verdict, "BOTTOMLEFT", 0, -gaps[2])
+	detail.durationCaps:SetShown(titled)
+	detail.durationCaps:ClearAllPoints()
+	detail.durations:ClearAllPoints()
+	detail.what:ClearAllPoints()
+	if beside then
+		detail.durationCaps:SetPoint("TOPLEFT", detail.qtyCaps, "TOPLEFT", x, 0)
+		detail.what:SetPoint("TOPLEFT", detail.qtyBox, "BOTTOMLEFT", 0, -6)
+	else
+		detail.durationCaps:SetPoint("TOPLEFT", detail.qtyBox, "BOTTOMLEFT", 0, -gaps[3])
+		detail.what:SetPoint("LEFT", detail.max, "RIGHT", 10, 0)
+	end
+	if titled then
+		detail.durations:SetPoint("TOPLEFT", detail.durationCaps, "BOTTOMLEFT", 0, -6)
+	else
+		detail.durations:SetPoint("TOPLEFT", detail.qtyBox, "BOTTOMLEFT", 0, -gaps[3])
+	end
 end
 
 -- The list on the left.
@@ -897,12 +949,8 @@ local function Build(page)
 		detail.levelsHint:SetWidth(levelsWidth - 12)
 		detail.frame:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -(levelsWidth + ns.GAP), STRIP)
 		-- (the height beyond the first one shared as air between the blocks, up to 14 each)
-		local air = math.max(0, math.min(14, math.floor((height - 516) / 5)))
-		local base = { -22, -10, -14 }
-		for index, piece in ipairs(detail.air) do
-			local point, relative, relPoint, x = piece:GetPoint(1)
-			piece:SetPoint(point, relative, relPoint, x, base[index] - air)
-		end
+		detail.airMost = math.max(0, math.min(14, math.floor((height - 516) / 5)))
+		FitDetail()
 		list:Resize(listWidth, height - STRIP - 8)
 		levelsList:Resize(levelsWidth, height - STRIP - 22 - 90)
 	end
@@ -974,7 +1022,6 @@ local function Build(page)
 	-- The price.
 	local priceCaps = Skin.Caps(frame, L.SELL_PRICE_EACH)
 	priceCaps:SetPoint("TOPLEFT", detail.icon, "BOTTOMLEFT", 0, -22)
-	detail.air = { priceCaps }
 	local function PriceChosen(copper)
 		detail.price, detail.typed = Keep(copper), true
 		UpdateSale()
@@ -1009,7 +1056,6 @@ local function Build(page)
 		detail.market:SetJustifyH("LEFT")
 	end
 	qtyCaps:SetPoint("TOPLEFT", detail.market or detail.verdict, "BOTTOMLEFT", 0, -10)
-	detail.air[2] = qtyCaps
 	detail.qtyBox = Skin.CreateInput(frame, nil, 5)
 	detail.qtyBox:SetSize(70, 32)
 	if detail.qtyBox.SetNumeric then detail.qtyBox:SetNumeric(true) end
@@ -1036,15 +1082,16 @@ local function Build(page)
 	detail.what:SetPoint("LEFT", detail.max, "RIGHT", 10, 0)
 	local durationCaps = Skin.Caps(frame, L.SELL_DURATION)
 	durationCaps:SetPoint("TOPLEFT", detail.qtyBox, "BOTTOMLEFT", 0, -14)
-	detail.air[3] = durationCaps
 	detail.durations = Skin.Choices(frame, { { 1, ns.DurationName(1) }, { 2, ns.DurationName(2) }, { 3, ns.DurationName(3) } }, function(value)
 		-- (the last one chosen, kept: the next sale uses it)
 		W.ChangeEverywhere(function() if ns.Settings() then ns.Settings().duration = tostring(value) end end)
 		UpdateSale()
 	end)
 	detail.durations:SetPoint("TOPLEFT", durationCaps, "BOTTOMLEFT", 0, -6)
+	detail.priceCaps, detail.qtyCaps, detail.durationCaps = priceCaps, qtyCaps, durationCaps
 	-- The money.
 	local card = Skin.Panel(frame)
+	detail.card = card
 	-- (the money card stands over the buttons, at one place for every item: the hint lines above it come and go)
 	card:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 44 + 14)
 	card:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 44 + 14)

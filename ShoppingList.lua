@@ -19,9 +19,8 @@ local tab -- the merchant's side tab
 
 local Carried = U.ItemCount
 
--- What Wanderer learned for this character (a Wanderer of API 24 or later; none: nothing shown).
+-- What Wanderer learned for this character.
 local function Provisions()
-	if (W.API or 1) < 24 or not W.Provisions then return {} end
 	local ok, found = pcall(W.Provisions)
 	return ok and type(found) == "table" and found or {}
 end

@@ -15,8 +15,7 @@ local KEPT = 30 * DAY -- a price older than this says nothing more: let go
 -- What Wanderer Bags says of the items (kept, for the auction house, made junk...): its marks, or none.
 local NONE = {}
 function ns.Marks()
-	if type(WandererBags) == "table" and type(WandererBags.Marks) == "table" then return WandererBags.Marks end
-	return type(WandererBagsMarks) == "table" and WandererBagsMarks or NONE
+	return type(WandererBags) == "table" and type(WandererBags.Marks) == "table" and WandererBags.Marks or NONE
 end
 
 -- What each file starts once Wanderer's check has passed (Init, Window.lua): no event heard, no hook, no table
@@ -40,11 +39,11 @@ function ns.Debug() end
 -- (the sales book, Ledger.lua: silent until that file says otherwise)
 function ns.VerdictText() end
 
--- Wanderer Bags there (its marks: what "made junk" works with).
+-- Wanderer Bags there and switched on (its marks: what "made junk" works with).
 function ns.BagsLoaded()
-	local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or rawget(_G, "IsAddOnLoaded")
-	local ok, on = pcall(loaded or function() return false end, "WandererBags")
-	return ok and on and true or false
+	-- (Bags switched off answers nil: it does not know)
+	local isJunk = ns.Marks().IsJunk
+	return type(isJunk) == "function" and isJunk(0) ~= nil
 end
 
 local db
@@ -250,55 +249,6 @@ function ns.Fresh(id)
 	if not price then return "" end
 	local role = age < HOUR and "good" or age < DAY and "gold" or "muted"
 	return W.Skin.GlyphText("dot", role, 10) .. " "
-end
-
--- Money typed: "1.5" (1g 50s), "1,05" (1g 5s), "12" (12g), "1g50s", "75s", "30c", "1 g 50 s", or the client's own
--- coin words (po pa pc, g s k...). The copper, or nil when it cannot be read.
-local function CoinOf(unit)
-	unit = unit:lower()
-	if unit == "" then return nil end
-	local symbols = { { GOLD_AMOUNT_SYMBOL, 10000 }, { SILVER_AMOUNT_SYMBOL, 100 }, { COPPER_AMOUNT_SYMBOL, 1 } }
-	for _, symbol in ipairs(symbols) do
-		if type(symbol[1]) == "string" and symbol[1] ~= "" and unit == symbol[1]:lower() then return symbol[2] end
-	end
-	local first = unit:sub(1, 1)
-	return ({ g = 10000, s = 100, c = 1 })[first]
-end
-function ns.ParseMoney(text)
-	text = strtrim(tostring(text or "")):lower()
-	if text == "" then return nil end
-	-- A plain number: gold, its decimals the silver then the copper.
-	local whole, decimals = text:match("^(%d*)[%.,](%d*)$")
-	if whole and (whole ~= "" or decimals ~= "") then
-		decimals = (decimals .. "0000"):sub(1, 4)
-		return (tonumber(whole) or 0) * 10000 + tonumber(decimals:sub(1, 2)) * 100 + tonumber(decimals:sub(3, 4))
-	end
-	if text:match("^%d+$") then return tonumber(text) * 10000 end
-	-- Numbers with their coins.
-	local copper, rest = 0, text
-	for number, unit in text:gmatch("(%d+)%s*([^%d%s]*)") do
-		local coin = CoinOf(unit)
-		if not coin then return nil end
-		copper = copper + tonumber(number) * coin
-	end
-	rest = rest:gsub("(%d+)%s*([^%d%s]*)", ""):gsub("%s", "")
-	if rest ~= "" or not text:match("%d") then return nil end
-	return copper
-end
-
--- An amount as it is typed back: "1g 50s 4c" in the client's coin words (what ns.ParseMoney reads).
-function ns.MoneyText(copper)
-	copper = math.max(0, math.floor(tonumber(copper) or 0))
-	local gold, silver, rest = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
-	local parts = {}
-	local function Part(value, symbol, short)
-		local word = type(symbol) == "string" and symbol ~= "" and symbol or short
-		parts[#parts + 1] = value .. word
-	end
-	if gold > 0 then Part(gold, GOLD_AMOUNT_SYMBOL, "g") end
-	if silver > 0 then Part(silver, SILVER_AMOUNT_SYMBOL, "s") end
-	if rest > 0 or not parts[1] then Part(rest, COPPER_AMOUNT_SYMBOL, "c") end
-	return table.concat(parts, " ")
 end
 
 -- Money ----------------------------------------------------------------------------------------
