@@ -51,7 +51,7 @@ ns.LOCALES.esES = {
 		DURATION_DEFAULT = "Duración propuesta",
 		TOOLTIP = "Precio de subasta en las descripciones",
 		TOOLTIP_DESC = "Sobre un objeto, el último precio visto en la casa de subastas y cuándo.",
-		NEEDS_WANDERER = "Auction necesita un Wanderer más reciente (1.4.244 o posterior): actualízalo.",
+		NEEDS_WANDERER = "Auction necesita un Wanderer más reciente (1.4.245 o posterior): actualízalo.",
 		GAME_WINDOW_DESC = "Muestra la casa de subastas del juego, guardada para tus próximas visitas. Un enlace al lado trae de vuelta la de Wanderer.",
 		REPLACE = "Sustituir la ventana del juego",
 		REPLACE_DESC = "La casa de subastas se abre en la ventana de Wanderer, la del juego fuera de la vista. Un enlace las cambia en cualquier momento, y tu última elección se guarda para las próximas visitas.",
@@ -609,4 +609,6 @@ ns.LOCALES.esES = {
 		GOLD_NO_PRICES = "Ningún precio visto en dos días. En la casa de subastas, abre la página Equipo y léela entera: se guardan los precios útiles aquí.",
 		GOLD_HELP = "Haz clic en una cifra para ver de qué se compone y luego en una línea para ver qué hacer.\nMayús+clic en una línea: su enlace en el chat.\nSe cuenta el precio más bajo entre el que se pide ahora y el de venta habitual.\nNinguna venta es segura.",
 		GOLD_HELP_PAD = "Elige una cifra para ver de qué se compone y luego una línea para ver qué hacer.\nSe cuenta el precio más bajo entre el que se pide ahora y el de venta habitual.\nNinguna venta es segura.",
+		GOLD_RARE = "Lo que queda",
+		GOLD_RARE_DESC = "Si a este mercader aún le quedaban la última vez que lo viste, y cuándo tendrá más.",
 }

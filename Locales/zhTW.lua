@@ -51,7 +51,7 @@ ns.LOCALES.zhTW = {
 		DURATION_DEFAULT = "建議時長",
 		TOOLTIP = "提示中顯示拍賣價格",
 		TOOLTIP_DESC = "在物品上顯示拍賣場上次看到的價格和時間。",
-		NEEDS_WANDERER = "Auction 需要更新版本的 Wanderer（1.4.244 或更高）：請更新。",
+		NEEDS_WANDERER = "Auction 需要更新版本的 Wanderer（1.4.245 或更高）：請更新。",
 		GAME_WINDOW_DESC = "顯示遊戲自帶的拍賣場，下次來時也保持這樣。旁邊的連結可以換回 Wanderer 的視窗。",
 		REPLACE = "取代遊戲視窗",
 		REPLACE_DESC = "拍賣場在 Wanderer 的視窗中開啟，遊戲的視窗隱藏在一旁。連結可隨時切換，你最後的選擇會保留到下次來訪。",
@@ -609,4 +609,6 @@ ns.LOCALES.zhTW = {
 		GOLD_NO_PRICES = "兩天內沒有看到價格。請在拍賣場開啟裝備頁面並讀取全部：這裡需要的價格會被保存。",
 		GOLD_HELP = "點擊數字檢視明細，再點擊一行檢視可做的事。\nShift+點擊一行：在聊天中傳送連結。\n按目前掛價與平時成交價中較低者計算。\n沒有任何出售是有保證的。",
 		GOLD_HELP_PAD = "選擇數字檢視明細，再選擇一行檢視可做的事。\n按目前掛價與平時成交價中較低者計算。\n沒有任何出售是有保證的。",
+		GOLD_RARE = "剩餘存貨",
+		GOLD_RARE_DESC = "上次見到這位商人時是否還有，以及何時補貨。",
 }

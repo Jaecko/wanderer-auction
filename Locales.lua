@@ -54,7 +54,7 @@ local LOCALES = {
 		DURATION_DEFAULT = "Duration offered",
 		TOOLTIP = "Auction price in tooltips",
 		TOOLTIP_DESC = "Over an item, the last price seen for it at the auction house and when.",
-		NEEDS_WANDERER = "Auction needs a newer Wanderer (1.4.244 or later): update it.",
+		NEEDS_WANDERER = "Auction needs a newer Wanderer (1.4.245 or later): update it.",
 		GAME_WINDOW_DESC = "Shows the game's own auction house, kept for your next visits. A link beside it brings Wanderer's back.",
 		REPLACE = "Replace the game's window",
 		REPLACE_DESC = "The auction house opens in Wanderer's window, the game's out of sight. A link swaps them at any time, and your last choice is kept for the next visits.",
@@ -612,6 +612,8 @@ local LOCALES = {
 		GOLD_NO_PRICES = "No price seen for two days. At the auction house, open the Gear page and read the whole house: the prices of what matters here are kept.",
 		GOLD_HELP = "Click a figure to see what it is made of, then a line for what to do of it.\nShift+click a line: its link in the chat.\nThe prices are the lower of what is asked now and what it usually sells for.\nNo sale is ever sure.",
 		GOLD_HELP_PAD = "Choose a figure to see what it is made of, then a line for what to do of it.\nThe prices are the lower of what is asked now and what it usually sells for.\nNo sale is ever sure.",
+		GOLD_RARE = "What is left",
+		GOLD_RARE_DESC = "Whether this merchant still had some when you last saw him, and when he has more.",
 	},
 }
 -- The client's language comes in its own file, loaded after this one (Locales/<code>.lua).

@@ -51,7 +51,7 @@ ns.LOCALES.ptBR = {
 		DURATION_DEFAULT = "Duração proposta",
 		TOOLTIP = "Preço de leilão nas dicas",
 		TOOLTIP_DESC = "Sobre um item, o último preço visto na casa de leilões e quando.",
-		NEEDS_WANDERER = "Auction precisa de um Wanderer mais recente (1.4.244 ou posterior): atualize-o.",
+		NEEDS_WANDERER = "Auction precisa de um Wanderer mais recente (1.4.245 ou posterior): atualize-o.",
 		GAME_WINDOW_DESC = "Mostra a casa de leilões do jogo, guardada para as suas próximas visitas. Um link ao lado traz de volta a do Wanderer.",
 		REPLACE = "Substituir a janela do jogo",
 		REPLACE_DESC = "A casa de leilões abre na janela do Wanderer, a do jogo fora de vista. Um link troca as duas a qualquer momento, e a sua última escolha fica para as próximas visitas.",
@@ -609,4 +609,6 @@ ns.LOCALES.ptBR = {
 		GOLD_NO_PRICES = "Nenhum preço visto há dois dias. Na casa de leilões, abra a página Equipamento e leia tudo: os preços úteis aqui ficam guardados.",
 		GOLD_HELP = "Clique em um número para ver do que é feito e depois em uma linha para ver o que fazer.\nShift+clique em uma linha: o link no chat.\nConta o menor preço entre o pedido agora e o de venda habitual.\nNenhuma venda é garantida.",
 		GOLD_HELP_PAD = "Escolha um número para ver do que é feito e depois uma linha para ver o que fazer.\nConta o menor preço entre o pedido agora e o de venda habitual.\nNenhuma venda é garantida.",
+		GOLD_RARE = "O que resta",
+		GOLD_RARE_DESC = "Se este comerciante ainda tinha da última vez que você o viu, e quando terá mais.",
 }

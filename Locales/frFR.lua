@@ -51,7 +51,7 @@ ns.LOCALES.frFR = {
 		DURATION_DEFAULT = "Durée proposée",
 		TOOLTIP = "Prix de l'hôtel des ventes dans les infobulles",
 		TOOLTIP_DESC = "Sur un objet, le dernier prix vu pour lui à l'hôtel des ventes, et quand.",
-		NEEDS_WANDERER = "Auction a besoin d'un Wanderer plus récent (1.4.244 ou plus) : mettez-le à jour.",
+		NEEDS_WANDERER = "Auction a besoin d'un Wanderer plus récent (1.4.245 ou plus) : mettez-le à jour.",
 		GAME_WINDOW_DESC = "Affiche l'hôtel des ventes du jeu, gardé pour vos prochaines visites. Un lien à côté ramène celui de Wanderer.",
 		REPLACE = "Remplacer la fenêtre du jeu",
 		REPLACE_DESC = "L'hôtel des ventes s'ouvre dans la fenêtre de Wanderer, celle du jeu hors de vue. Un lien les échange à tout moment, et votre dernier choix est gardé pour les prochaines visites.",
@@ -609,4 +609,6 @@ ns.LOCALES.frFR = {
 		GOLD_NO_PRICES = "Aucun prix vu depuis deux jours. À l'hôtel des ventes, ouvrez la page Équipement et lisez tout l'hôtel : les prix utiles ici sont gardés.",
 		GOLD_HELP = "Cliquez sur un chiffre pour voir ce qu'il contient, puis sur une ligne pour ce que vous pouvez en faire.\nMaj+clic sur une ligne : son lien dans la discussion.\nLe prix compté est le plus bas entre celui demandé maintenant et celui auquel l'objet se vend d'habitude.\nAucune vente n'est sûre.",
 		GOLD_HELP_PAD = "Choisissez un chiffre pour voir ce qu'il contient, puis une ligne pour ce que vous pouvez en faire.\nLe prix compté est le plus bas entre celui demandé maintenant et celui auquel l'objet se vend d'habitude.\nAucune vente n'est sûre.",
+		GOLD_RARE = "Ce qu'il en reste",
+		GOLD_RARE_DESC = "S'il en avait encore la dernière fois que vous l'avez vu, et quand il en aura d'autres.",
 }

@@ -51,7 +51,7 @@ ns.LOCALES.itIT = {
 		DURATION_DEFAULT = "Durata proposta",
 		TOOLTIP = "Prezzo d'asta nei suggerimenti",
 		TOOLTIP_DESC = "Su un oggetto, l'ultimo prezzo visto alla casa d'aste e quando.",
-		NEEDS_WANDERER = "Auction ha bisogno di un Wanderer più recente (1.4.244 o successivo): aggiornalo.",
+		NEEDS_WANDERER = "Auction ha bisogno di un Wanderer più recente (1.4.245 o successivo): aggiornalo.",
 		GAME_WINDOW_DESC = "Mostra la casa d'aste del gioco, ricordata per le tue prossime visite. Un link accanto riporta quella di Wanderer.",
 		REPLACE = "Sostituisci la finestra del gioco",
 		REPLACE_DESC = "La casa d'aste si apre nella finestra di Wanderer, quella del gioco fuori vista. Un link le scambia in qualsiasi momento, e la tua ultima scelta resta per le prossime visite.",
@@ -609,4 +609,6 @@ ns.LOCALES.itIT = {
 		GOLD_NO_PRICES = "Nessun prezzo visto da due giorni. Alla casa d'aste apri la pagina Equipaggiamento e leggila tutta: i prezzi utili qui vengono conservati.",
 		GOLD_HELP = "Clicca una cifra per vedere da cosa è composta, poi una riga per cosa farne.\nMaiusc+clic su una riga: il link in chat.\nSi conta il prezzo più basso tra quello chiesto ora e quello a cui si vende di solito.\nNessuna vendita è certa.",
 		GOLD_HELP_PAD = "Scegli una cifra per vedere da cosa è composta, poi una riga per cosa farne.\nSi conta il prezzo più basso tra quello chiesto ora e quello a cui si vende di solito.\nNessuna vendita è certa.",
+		GOLD_RARE = "Cosa resta",
+		GOLD_RARE_DESC = "Se questo mercante ne aveva ancora l'ultima volta e quando ne avrà altri.",
 }

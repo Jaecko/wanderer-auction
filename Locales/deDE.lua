@@ -51,7 +51,7 @@ ns.LOCALES.deDE = {
 		DURATION_DEFAULT = "Vorgeschlagene Dauer",
 		TOOLTIP = "Auktionspreis in Tooltips",
 		TOOLTIP_DESC = "Bei einem Gegenstand der zuletzt im Auktionshaus gesehene Preis und wann.",
-		NEEDS_WANDERER = "Auction braucht ein neueres Wanderer (1.4.244 oder später): aktualisiere es.",
+		NEEDS_WANDERER = "Auction braucht ein neueres Wanderer (1.4.245 oder später): aktualisiere es.",
 		GAME_WINDOW_DESC = "Zeigt das Auktionshaus des Spiels, gemerkt für deine nächsten Besuche. Ein Link daneben holt das von Wanderer zurück.",
 		REPLACE = "Fenster des Spiels ersetzen",
 		REPLACE_DESC = "Das Auktionshaus öffnet sich im Fenster von Wanderer, das des Spiels außer Sicht. Ein Link tauscht sie jederzeit, und deine letzte Wahl bleibt für die nächsten Besuche.",
@@ -609,4 +609,6 @@ ns.LOCALES.deDE = {
 		GOLD_NO_PRICES = "Seit zwei Tagen kein Preis gesehen. Öffne im Auktionshaus die Seite Ausrüstung und lies das ganze Haus: die hier nützlichen Preise werden behalten.",
 		GOLD_HELP = "Klicke auf eine Zahl, um zu sehen, woraus sie besteht, dann auf eine Zeile für die Möglichkeiten.\nUmschalt+Klick auf eine Zeile: Link im Chat.\nGerechnet wird mit dem niedrigeren Preis: dem jetzt verlangten oder dem üblichen Verkaufspreis.\nKein Verkauf ist sicher.",
 		GOLD_HELP_PAD = "Wähle eine Zahl, um zu sehen, woraus sie besteht, dann eine Zeile für die Möglichkeiten.\nGerechnet wird mit dem niedrigeren Preis: dem jetzt verlangten oder dem üblichen Verkaufspreis.\nKein Verkauf ist sicher.",
+		GOLD_RARE = "Was übrig ist",
+		GOLD_RARE_DESC = "Ob dieser Händler zuletzt noch welche hatte und wann er wieder mehr hat.",
 }

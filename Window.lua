@@ -511,7 +511,7 @@ ns.Listen("PLAYER_REGEN_ENABLED", function() ns.Keys(true) end)
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- An older Wanderer: said once, nothing taken.
-	if (W.API or 1) < 40 then return W.Print(L.NEEDS_WANDERER) end -- (40: the cards of things to do, the nearest merchant)
+	if (W.API or 1) < 41 then return W.Print(L.NEEDS_WANDERER) end -- (41: the window of things to do, the reminders)
 	MakeSwap()
 	-- A character let go in Wanderer (its characters window): its shopping list, buying and sales book let go here too.
 	W.OnCharacterForgotten(function(key)

@@ -51,7 +51,7 @@ ns.LOCALES.zhCN = {
 		DURATION_DEFAULT = "建议时长",
 		TOOLTIP = "提示中显示拍卖价格",
 		TOOLTIP_DESC = "在物品上显示拍卖行上次看到的价格和时间。",
-		NEEDS_WANDERER = "Auction 需要更新版本的 Wanderer（1.4.244 或更高）：请更新。",
+		NEEDS_WANDERER = "Auction 需要更新版本的 Wanderer（1.4.245 或更高）：请更新。",
 		GAME_WINDOW_DESC = "显示游戏自带的拍卖行，下次来时也保持这样。旁边的链接可以换回 Wanderer 的窗口。",
 		REPLACE = "替换游戏窗口",
 		REPLACE_DESC = "拍卖行在 Wanderer 的窗口中打开，游戏的窗口隐藏在一旁。链接可随时切换，你最后的选择会保留到下次来访。",
@@ -609,4 +609,6 @@ ns.LOCALES.zhCN = {
 		GOLD_NO_PRICES = "两天内没有看到价格。请在拍卖行打开装备页面并读取全部：这里需要的价格会被保存。",
 		GOLD_HELP = "点击数字查看明细，再点击一行查看可做的事。\nShift+点击一行：在聊天中发送链接。\n按当前挂价与平时成交价中较低者计算。\n没有任何出售是有保证的。",
 		GOLD_HELP_PAD = "选择数字查看明细，再选择一行查看可做的事。\n按当前挂价与平时成交价中较低者计算。\n没有任何出售是有保证的。",
+		GOLD_RARE = "剩余存货",
+		GOLD_RARE_DESC = "上次见到这位商人时是否还有，以及何时补货。",
 }

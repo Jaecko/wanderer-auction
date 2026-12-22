@@ -10,8 +10,6 @@ local U = W and W.Util
 local Skin = W and W.Skin
 local Gold = ns.Gold
 
-local WIDTH, HEIGHT, LEAST_W, LEAST_H = 820, 640, 680, 460
-local GAP, PAD, TILE_LEAST = 10, 14, 74
 local HOUR = 3600
 
 local TITLES = { sell = L.GOLD_SELL, craft = L.GOLD_CRAFT, goods = L.GOLD_GOODS, runs = L.GOLD_RUNS }
@@ -21,9 +19,7 @@ local COUNTS = { sell = { L.GOLD_SELL_ONE, L.GOLD_SELL_MANY }, craft = { L.GOLD_
 local FROM = { craft = "Wanderer Professions", runs = "Wanderer Adventures" } -- (whose it is)
 local RUN_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 
-local window, sub, panel, area, loading
-local tiles = {}
-local inner = 400
+local page
 
 -- This character's: the tile chosen (kept), else the first one with something.
 local function Chosen()
@@ -35,16 +31,7 @@ end
 
 -- Words -----------------------------------------------------------------------------------------------------------------------
 
-local Draw
-local redraw = U and U.Debounce(0.2, function() Draw() end)
-
--- What is known of its sale: the hour, how many sell, how likely, what an unsold one costs.
-local function Sales(offer)
-	local said = {}
-	if offer.sold then said[#said + 1] = L.TOOLTIP_SOLD:format(U.Thousands(offer.sold)) .. "." end
-	said[#said + 1] = offer.chance and L.MARKET_CHANCE:format(offer.chance) or not offer.sold and L.GOLD_UNSURE or nil
-	return said
-end
+local redraw = U and U.Debounce(0.2, function() page:Draw() end)
 
 local function Price(offer)
 	local words = U.Coins(offer.value)
@@ -53,7 +40,7 @@ end
 
 local WORDS = {
 	sell = function(offer)
-		local plan, where, said = offer.plan, {}, Sales(offer)
+		local plan, where, said = offer.plan, {}, Gold.Sales(offer)
 		if offer.bags > 0 then where[1] = L.GOLD_IN_BAGS:format(offer.bags) end
 		if offer.bank > 0 then where[#where + 1] = L.GOLD_IN_BANK:format(offer.bank) end
 		where[#where + 1] = L.PLAN_EACH:format(U.Coins(plan.each))
@@ -63,12 +50,12 @@ local WORDS = {
 		return table.concat(where, U.SEPARATOR), said
 	end,
 	craft = function(offer)
-		local said = Sales(offer)
+		local said = Gold.Sales(offer)
 		if offer.craft.can > 0 then said[#said + 1] = L.GOLD_CAN:format(offer.craft.can) end
 		return offer.craft.trade .. U.SEPARATOR .. L.CRAFT_WORTH:format(U.Coins(offer.cost), U.Coins(ns.Net(offer.value) * offer.craft.made)), said
 	end,
 	goods = function(offer)
-		local said, seller = Sales(offer), offer.seller
+		local said, seller = Gold.Sales(offer), offer.seller
 		if offer.few then said[#said + 1] = L.GOLD_FEW end
 		-- (a merchant takes it back for less)
 		local loss = offer.cost - ns.Vendor(offer.id)
@@ -105,6 +92,11 @@ local function Actions(offer)
 			if not U.Go(seller[1], seller[2], seller[3], (U.ItemInfo(offer.id))) then W.Print(L.GOLD_NO_WAY) end
 		end }
 	end
+	-- (few of them: what this merchant still has, and when he has more, are on that page)
+	local professions = seller and offer.few and rawget(_G, "WandererProfessions")
+	if type(professions) == "table" and professions.OpenRare then
+		list[2] = { text = L.GOLD_RARE, tip = L.GOLD_RARE_DESC, run = function() professions.OpenRare(offer.id) end }
+	end
 	if plan and offer.bags > 0 and ns.AtAuction() then list[1] = { text = L.PLAN_PREPARE, tip = L.PLAN_PREPARE_DESC, run = function() ns.PrepareSale(link) end } end
 	if plan and plan.when == "wait" then list[#list + 1] = { text = L.PLAN_REMIND:format(plan.hour), run = function() ns.RemindSale(link, plan.hour) end } end
 	list[#list + 1] = { text = L.GOLD_SHEET, tip = L.GOLD_SHEET_DESC, run = function() ns.ShowItemSheet(link) end }
@@ -113,130 +105,52 @@ end
 
 -- Drawn -----------------------------------------------------------------------------------------------------------------------
 
-local function DrawTiles(found, chosen)
+local function Tiles(found)
+	local shown = {}
 	for _, kind in ipairs(Gold.KINDS) do
-		local list, tile = found and found[kind], tiles[kind]
-		local best, value, line, role = list and list[1], "-", "", "muted"
-		if found and not list then line = L.GOLD_WITH:format(FROM[kind] or L.ADDON)
+		local list, tile = found and found[kind], {}
+		local best = list and list[1]
+		if found and not list then tile.line = L.GOLD_WITH:format(FROM[kind] or L.ADDON)
 		elseif best then
 			local copper = best.gain
 			-- (what is yours: all of it; the others: the best one)
 			if kind == "sell" then for index = 2, #list do copper = copper + list[index].gain end end
-			value, role = (kind == "runs" and "" or "+ ") .. U.Coins(copper), kind == "runs" and "gold" or "good"
-			line = kind == "runs" and L.GOLD_RUNS_LINE:format(best.run.name) or U.Plural(#list, COUNTS[kind][1], COUNTS[kind][2])
-		elseif found then line = L.GOLD_NOTHING end
-		tile:Set(TITLES[kind], value, line, role)
-		tile:SetChosen(kind == chosen)
+			tile.value, tile.role = (kind == "runs" and "" or "+ ") .. U.Coins(copper), kind == "runs" and "gold" or "good"
+			tile.line = kind == "runs" and L.GOLD_RUNS_LINE:format(best.run.name) or U.Plural(#list, COUNTS[kind][1], COUNTS[kind][2])
+		elseif found then tile.line = L.GOLD_NOTHING end
+		shown[kind] = tile
 	end
+	return shown
 end
 
-local function Place()
-	local width, height, margin = window.laidW, window.laidH, Skin.Margin() + 6
-	local room, y = width - 2 * margin, Skin.GameWindows() and 34 or math.max(60, window.bodyTop or 0)
-	sub:ClearAllPoints()
-	sub:SetPoint("TOPLEFT", window, "TOPLEFT", margin, -y)
-	sub:SetWidth(room)
-	if (sub:GetText() or "") ~= "" then y = y + math.ceil(U.Measure(sub, "GetStringHeight", 14)) + 10 end
-	local each, row = math.floor((room - 3 * GAP) / 4), {}
-	for index, kind in ipairs(Gold.KINDS) do row[index] = tiles[kind] end
-	local tall = Skin.StatRow(row, each, TILE_LEAST)
-	for index, tile in ipairs(row) do
-		tile:ClearAllPoints()
-		tile:SetPoint("TOPLEFT", window, "TOPLEFT", margin + (index - 1) * (each + GAP), -y)
-	end
-	y = y + tall + GAP + 2
-	panel:ClearAllPoints()
-	panel:SetPoint("TOPLEFT", window, "TOPLEFT", margin, -y)
-	panel:SetSize(room, height - margin - y)
-	inner = room - 2 * PAD
-	panel.about:SetWidth(inner)
-	local under = math.ceil(12 + U.Measure(panel.title, "GetStringHeight", 16) + 5 + U.Measure(panel.about, "GetStringHeight", 12) + 10)
-	panel.rule:ClearAllPoints()
-	panel.rule:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -under)
-	panel.rule:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
-	area:ClearAllPoints()
-	area:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -(under + 10))
-	area:SetSize(inner, math.max(40, height - margin - y - under - 20))
-	panel.none:SetWidth(math.max(80, inner - 60))
-	loading:SetWidth(math.max(80, inner - 60))
-end
-
-local drawing
-function Draw()
-	if drawing or not (window and window:IsShown() and window.laidW) then return end
-	drawing = true
+local function Read()
 	local found, chosen = Gold.Found(), Chosen()
 	local list = found and found[chosen]
 	-- (no price at all: said in the place of the cards, here only over the runs)
 	local lost = found and not Gold.HasPrices()
-	sub:SetText(not found and L.GOLD_LOADING or found.age and L.GOLD_PRICES:format(ns.Age(found.age)) or not lost and L.GOLD_NOTHING_TODAY
-		or chosen == "runs" and L.GOLD_NO_PRICES or "")
-	DrawTiles(found, chosen)
-	panel.title:SetText(TITLES[chosen])
-	panel.about:SetText(ABOUT[chosen])
-	if found then loading:Stop() else loading:Start(L.GOLD_LOADING) end
-	local none = found and not (list and list[1])
-	panel.none:SetShown(none and true or false)
-	if none then panel.none:SetText(not list and L.GOLD_WITH:format(FROM[chosen] or L.ADDON) or chosen ~= "runs" and lost and L.GOLD_NO_PRICES or NONE[chosen]) end
 	for _, offer in ipairs(list or {}) do offer.kind, offer.actions = chosen, Actions end
-	Place()
-	area:Deal(list or {}, inner)
-	drawing = false
-end
-
--- Built -----------------------------------------------------------------------------------------------------------------------
-
-local function Build(self)
-	window = self
-	sub = Skin.Text(self, "GameTooltipText", "soft")
-	sub:SetJustifyH("LEFT")
-	sub:SetWordWrap(true)
-	for _, kind in ipairs(Gold.KINDS) do
-		tiles[kind] = Skin.StatBox(self, function()
-			ns.Mine().gold = kind
-			area:Reset()
-			Draw()
-		end)
-	end
-	panel = Skin.Panel(self)
-	panel.title = Skin.Text(panel, "GameTooltipHeaderText", "gold")
-	panel.title:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -12)
-	panel.about = Skin.Text(panel, "GameTooltipTextSmall", "muted")
-	panel.about:SetPoint("TOPLEFT", panel.title, "BOTTOMLEFT", 0, -5)
-	panel.about:SetJustifyH("LEFT")
-	panel.about:SetWordWrap(true)
-	panel.rule = Skin.Rule(panel, false, 0.14)
-	area = Skin.Offers(panel, { words = Words, more = L.GOLD_MORE, onDraw = function() Draw() end })
-	panel.none = Skin.Text(area, "GameTooltipText", "muted")
-	panel.none:SetPoint("TOP", area, "TOP", 0, -30)
-	panel.none:SetJustifyH("CENTER")
-	panel.none:SetWordWrap(true)
-	loading = Skin.Loading(area)
-	loading:SetPoint("TOP", area, "TOP", 0, -36)
+	return { ready = found and true or false, chosen = chosen, offers = list, tiles = Tiles(found),
+		sub = not found and L.GOLD_LOADING or found.age and L.GOLD_PRICES:format(ns.Age(found.age)) or not lost and L.GOLD_NOTHING_TODAY
+			or chosen == "runs" and L.GOLD_NO_PRICES or "",
+		none = not list and L.GOLD_WITH:format(FROM[chosen] or L.ADDON) or chosen ~= "runs" and lost and L.GOLD_NO_PRICES or NONE[chosen] }
 end
 
 function ns.OpenGold()
 	if not ns.On() then return ns.SayOff() end
-	if not window then
-		Skin.Window({ name = "WandererAuctionGold", title = L.GOLD_TITLE, settings = "ext:auction", help = L.GOLD_HELP, helpPad = L.GOLD_HELP_PAD,
-			point = { "CENTER", UIParent, "CENTER", 0, 20 }, save = "auctionGoldPos", key = "auctionGold", width = WIDTH, height = HEIGHT,
-			minWidth = LEAST_W, minHeight = LEAST_H, maxWidth = 1300, maxHeight = 1100, Build = Build,
-			Layout = function(self, width, height)
-				self.laidW, self.laidH = width, height
-				Draw()
-			end, Refresh = function() Draw() end })
-		window:HookScript("OnShow", function() Gold.Watch(true) Draw() end)
-		window:HookScript("OnHide", function() Gold.Watch(false) end)
-		Gold.OnChanged(function() Draw() end)
+	if not page then
+		page = Skin.OffersWindow({ kinds = Gold.KINDS, titles = TITLES, about = ABOUT, loading = L.GOLD_LOADING, read = Read,
+			cards = { words = Words, more = L.GOLD_MORE }, choose = function(kind) ns.Mine().gold = kind end,
+			onShow = function() Gold.Watch(true) end, onHide = function() Gold.Watch(false) end,
+			window = { name = "WandererAuctionGold", title = L.GOLD_TITLE, settings = "ext:auction", help = L.GOLD_HELP, helpPad = L.GOLD_HELP_PAD,
+				save = "auctionGoldPos", key = "auctionGold" } })
+		Gold.OnChanged(function() page:Draw() end)
 	end
-	window:Open()
+	page:Open()
 end
-function ns.ToggleGold() if window and window:IsShown() then window:Hide() else ns.OpenGold() end end
-function ns.CloseGold() if window then window:Hide() end end
+function ns.ToggleGold() if page and page.window:IsShown() then page:Close() else ns.OpenGold() end end
+function ns.CloseGold() if page then page:Close() end end
 
 BINDING_NAME_WANDERERAUCTION_GOLD = L.GOLD_TITLE
 function WandererAuction_ToggleGold() if ns.started then ns.ToggleGold() end end
 
--- (tests)
-ns.GoldWindow = function() return window, { tiles = tiles, sub = sub, panel = panel, area = area, loading = loading } end
-ns.GoldDraw = function() Draw() end
+ns.GoldWindow = function() return page and page.window, page end -- (tests)

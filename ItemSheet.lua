@@ -536,15 +536,17 @@ function ns.ItemSheetWindow() return window end
 
 -- The reminder --------------------------------------------------------------------------------------------------------
 -- At the hour advised (its next coming: later today, else tomorrow), a notice; a click opens the sheet. Kept in the
--- character's saved data, said once; one missed by more than half a day (you were away) is dropped.
+-- character's saved data (Util.Reminders).
 
-local ticker
-local MISSED = 12 * 3600
-local function Reminders()
-	local mine = ns.Mine()
-	mine.reminders = type(mine.reminders) == "table" and mine.reminders or {}
-	return mine.reminders
-end
+local reminders = U and U.Reminders and U.Reminders({
+	store = function() return U.Sub(ns.Mine(), "reminders") end,
+	-- (Auction switched off: they wait for it)
+	on = function() return ns.On() end,
+	tell = function(id, when)
+		local name = U.LinkName(when.link) or (U.ItemLabel(id))
+		W.Toast(L.REMIND_TITLE, L.REMIND_TEXT:format(name), { onClick = function() ns.ShowItemSheet(when.link or id) end, hint = L.REMIND_HINT, id = "auctionRemind" .. id })
+	end,
+})
 -- The next time the clock shows this hour (now when it is this hour already).
 local function NextHour(hour)
 	local now = date("*t")
@@ -552,40 +554,17 @@ local function NextHour(hour)
 	if hour < now.hour then at = at + 24 * 3600 end
 	return at
 end
-local function Check()
-	-- (Auction switched off: they wait for it)
-	if not ns.On() then return end
-	local now = time()
-	local left = false
-	for id, when in pairs(Reminders()) do
-		if type(when) ~= "table" or type(when.at) ~= "number" or now > when.at + MISSED then
-			Reminders()[id] = nil
-		elseif now >= when.at then
-			Reminders()[id] = nil
-			local name = U.LinkName(when.link) or (U.ItemLabel(id))
-			W.Toast(L.REMIND_TITLE, L.REMIND_TEXT:format(name), { onClick = function() ns.ShowItemSheet(when.link or id) end, hint = L.REMIND_HINT, id = "auctionRemind" .. id })
-		else
-			left = true
-		end
-	end
-	if not left and ticker then ticker:Cancel() ticker = nil end
-end
-local function Watch()
-	if ticker or not next(Reminders()) or not C_Timer then return end
-	ticker = C_Timer.NewTicker(30, Check)
-end
 function ns.RemindSale(link, hour)
 	local id = U.ItemID(link) or tonumber(link)
 	if not (id and hour) then return end
-	Reminders()[id] = { at = NextHour(hour), hour = hour, link = type(link) == "string" and link or nil }
+	reminders:Set(id, { at = NextHour(hour), hour = hour, link = type(link) == "string" and link or nil })
 	W.Print(L.REMIND_SET:format(U.LinkName(link) or (U.ItemLabel(id)), hour))
-	Watch()
 end
 function ns.InitItemSheet()
 	ns.DB().reminders = nil -- (once the whole account's: each one lived a day and a half at most)
-	Watch()
+	reminders:Watch()
 	-- (the character not known yet this early: looked at again once it is)
 	local login = CreateFrame("Frame")
 	login:RegisterEvent("PLAYER_LOGIN")
-	login:SetScript("OnEvent", Watch)
+	login:SetScript("OnEvent", function() reminders:Watch() end)
 end

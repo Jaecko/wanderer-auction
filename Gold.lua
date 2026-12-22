@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Where the money is today: a few things worth doing with what this character has, each with what it brings and what it risks. What
 -- you own and would sell better here than at a merchant (your bags, what stacks in your bank), what your professions make for less
@@ -44,6 +45,15 @@ local function Fair(id)
 end
 Gold.Fair = Fair
 
+
+-- What is known of a sale, in sentences: how many sell a day, how likely, else that nothing tells.
+function Gold.Sales(offer)
+	local said = {}
+	if offer.sold then said[#said + 1] = L.TOOLTIP_SOLD:format(U.Thousands(offer.sold)) .. "." end
+	said[#said + 1] = offer.chance and L.MARKET_CHANCE:format(offer.chance) or not offer.sold and L.GOLD_UNSURE or nil
+	return said
+end
+
 -- What selling one leaves over its cost: the house's cut taken, and the deposits its returns would lose before it sells.
 local function Left(id, cost, count)
 	local value, age, sold, chance = Fair(id)
@@ -53,6 +63,16 @@ local function Left(id, cost, count)
 	return { id = id, cost = cost, value = value, age = age, sold = sold, chance = chance, gain = gain, rank = gain * (chance or UNKNOWN) }
 end
 local function Worth(offer) return offer and offer.gain >= LEAST and offer.gain >= offer.cost * SHARE and offer or nil end
+
+-- For the other addons (Wanderer Professions' rare stock): an item bought at this price and sold here, { gain, value, rank (its gain
+-- by its chance), said (what is known of its sale, in sentences) }, nil when it is not worth it; whether any price is known.
+function ns.public.Resale(id, cost)
+	local offer = ns.On() and Worth(Left(id, cost))
+	if not offer then return nil end
+	if not U.SellPrice(id) then U.LoadItem(id) end
+	return { gain = offer.gain, value = offer.value, rank = offer.rank, said = table.concat(Gold.Sales(offer), " ") }
+end
+function ns.public.HasPrices() return ns.On() and Gold.HasPrices() or false end
 
 local function ByRank(a, b)
 	if a.rank ~= b.rank then return a.rank > b.rank end
