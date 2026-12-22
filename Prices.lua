@@ -583,6 +583,16 @@ ns.public = {
 	end,
 	-- What the item really fetched, net, by unit (the sales book: earned over sold); nil when none was sold or Auction is off.
 	Sold = function(link) return ns.On and ns.On() and ns.SoldAverage and ns.SoldAverage(link) or nil end,
+	-- How many copies of an item this character has up for sale now (the sales book); nil when it knows nothing of it.
+	Listed = function(link)
+		local hands = ns.On and ns.On() and ns.Held and ns.Held(link)
+		if not hands then return nil end
+		local count = 0
+		for _, batch in ipairs(hands.out) do
+			if not batch.ends or batch.ends > time() then count = count + (tonumber(batch.n) or 0) end
+		end
+		return count
+	end,
 	-- A name searched at the auction house (open), in the window's buying page.
 	Search = function(text) if ns.SearchFor then return ns.SearchFor(text) end end,
 	-- The auction house open, in Wanderer's window (no addon of the family asks it: for others).
