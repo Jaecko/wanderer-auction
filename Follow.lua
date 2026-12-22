@@ -164,6 +164,15 @@ ns.TakeBackItems = TakeBackItems -- (tests)
 -- (a cancel under way: the next waits for its answer; unanswered, a moment at most)
 local function CancelWaiting() return takeBack.at ~= nil and GetTime() - takeBack.at < 10 end
 
+-- The card as tall as its words (larger ones, a long line on two), never under its usual size.
+local function FitTakeBack(card)
+	local function Tall(text, least) return U.Measure(text, "GetStringHeight", least) end
+	local words = 1 + Tall(card.name, 14) + 4 + Tall(card.cost, 12) + 3 + Tall(card.gain, 12)
+	card.next:SetHeight(math.max(76, Tall(card.nextCaps, 12) + 6 + math.max(40, words)))
+	card:SetHeight(math.max(270, 16 + Tall(card.caps, 12) + 6 + Tall(card.summary, 14) + 16 + card.next:GetHeight() + 12 + 3
+		+ 14 + card.cancel:GetHeight() + 12 + card.skip:GetHeight() + 16))
+end
+
 local TakeBack, UpdateTakeBack -- (below)
 -- (the auction house busy: looked at again a moment later, the button given back once it is free)
 local recheckSoon = U.Debounce(0.5, function() UpdateTakeBack() end)
@@ -195,6 +204,7 @@ function UpdateTakeBack()
 	else
 		card.cancel:SetText(takeBack.done > 0 and L.TAKE_BACK_FINISHED:format(takeBack.done) or L.TAKE_BACK_NONE)
 	end
+	FitTakeBack(card)
 	-- (busy a moment after each cancel, your auctions read anew: a cancel sent then would be dropped unsaid)
 	local ready = Ready()
 	card.cancel:SetEnabled(first ~= nil and not CancelWaiting() and ready)
@@ -223,6 +233,8 @@ end
 -- The queue card shown (the table beside it) or put away.
 function TakeBack(on)
 	takeBack.on = on and true or false
+	-- (the turn over: one you passed is offered again at the next)
+	for id, why in pairs(takeBack.aside) do if why == "passed" then takeBack.aside[id] = nil end end
 	if takeBack.on then takeBack.aside, takeBack.done, takeBack.at = {}, 0, nil end
 	detail.takeBack:SetShown(takeBack.on)
 	if detail.width then detail.page:Fit(detail.page:GetHeight(), detail.width) end
@@ -252,6 +264,7 @@ local function BuildTakeBack(page)
 	card.next:SetHeight(76)
 	local nextCaps = Skin.Caps(card.next, L.QUEUE_NEXT)
 	nextCaps:SetPoint("TOPLEFT")
+	card.caps, card.nextCaps = caps, nextCaps
 	card.icon = Skin.Icon(card.next, 40)
 	card.icon:SetPoint("TOPLEFT", nextCaps, "BOTTOMLEFT", 0, -6)
 	card.name = W.Skin.CreateText(card.next, "GameFontNormal")
@@ -279,7 +292,7 @@ local function BuildTakeBack(page)
 	Skin.Tooltip(card.cancel, L.TAKE_BACK_CANCEL_DESC, "ANCHOR_TOP")
 	card.skip = Skin.SmallButton(card, L.TAKE_BACK_SKIP, function()
 		local item = TakeBackItems()[1]
-		if item then takeBack.aside[item.entry.auctionID] = true end
+		if item then takeBack.aside[item.entry.auctionID] = "passed" end
 		UpdateTakeBack()
 	end, L.TAKE_BACK_SKIP_DESC)
 	card.skip:SetPoint("TOPLEFT", card.cancel, "BOTTOMLEFT", 0, -12)
@@ -519,13 +532,13 @@ local function Build(page)
 	detail.summary:SetJustifyH("RIGHT")
 	local spec = {
 		nameTitle = L.COL_ITEM, rowHeight = ns.ChipRowHeight(),
-		width = 992, rows = 12, most = 60, nameLeast = 120, action = 150, onClick = function() end, onDraw = Draw,
+		width = 992, rows = 12, most = 60, nameLeast = 120, action = 150, onDraw = Draw,
 		-- (the first to leave when the room is short: the kind, then the time, the count, last the price)
 		columns = {
-			{ key = "kind", title = L.COL_KIND, width = 110, justify = "LEFT", drop = 4 },
+			{ key = "kind", title = L.COL_KIND, width = 110, justify = "LEFT", drop = 4, grow = 1 },
 			{ key = "qty", title = L.COL_QTY, width = 50, drop = 2 },
-			{ key = "price", title = L.COL_PRICE, width = 130, drop = 1 },
-			{ key = "left", title = L.COL_TIME, width = 110, drop = 3 },
+			{ key = "price", title = L.COL_PRICE, width = 130, drop = 1, grow = 1 },
+			{ key = "left", title = L.COL_TIME, width = 110, drop = 3, grow = 1 },
 		},
 	}
 	list = Skin.Table(page, spec)
@@ -597,6 +610,12 @@ ns.Listen("AUCTION_HOUSE_SHOW_ERROR", function()
 	if not (canceling or takeBack.at) then return end
 	canceling, takeBack.at = nil, nil
 	UpdateTakeBack()
+end)
+-- (the prices asked, thrown away by the busy auction house: asked again once it is free, the button back meanwhile)
+ns.Listen("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
+	if not looking then return end
+	looking, waiting.look = false, true
+	Draw()
 end)
 table.insert(ns.buyModeHooks, function() if list and list:IsVisible() then Draw() end end)
 ns.Listen("OWNED_AUCTIONS_UPDATED", ReadOwned)

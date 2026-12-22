@@ -17,7 +17,6 @@ local BODY_WIDTH, BODY_HEIGHT = TILES * TILE_WIDTH + (TILES - 1) * TILE_GAP, 28
 local card -- made at its first use
 local Fill -- (below)
 
-local function Pad() return U.UsingPad and U.UsingPad() end
 
 local function Entry() return card and card.id and ns.Shopping()[card.id] or nil end
 
@@ -37,14 +36,6 @@ local function Move(by)
 end
 
 local function Step(direction) Move(direction * StepSize()) end
-
--- The highest price one step up or down (a controller's cross, ns.MoneyStep); never under nothing.
-local function StepMax(direction)
-	local entry = Entry()
-	if not entry then return end
-	ns.SetShoppingMax(card.id, ns.MoneyStep(entry.max or 0, direction))
-	Fill()
-end
 
 -- The card's own keys: the arrows step how many (1 to 4 and Escape are the kit's).
 local function OnKey(key)
@@ -81,15 +72,11 @@ local function Create()
 	card.highest = CreateFrame("Frame", nil, card)
 	card.highest:SetSize(BODY_WIDTH, BODY_HEIGHT)
 	card.highest:Hide()
-	card.money = ns.PriceBox(card.highest, { width = 150, height = 26, tip = L.PRICE_FIELD_DESC, onChange = function(copper)
-		if card.id then ns.SetShoppingMax(card.id, copper) end
-	end })
+	local function Highest(copper) if card.id then ns.SetShoppingMax(card.id, copper) end end
+	card.money = ns.PriceBox(card.highest, { width = 150, height = 26, tip = L.PRICE_FIELD_DESC, onChange = Highest })
 	card.money:SetPoint("LEFT")
-	-- (a controller: nothing typed, the cross's left and right step the price, said when it stops on it)
-	card.money:EnableMouse(true)
-	card.money.padTip = true
-	card.money.padAdjust = function(_, delta) StepMax(delta > 0 and 1 or -1) end
-	Skin.Tooltip(card.money, function() return Pad() and { L.TILE_HIGHEST, L.HIGHEST_STEPS_PAD } or nil end, "ANCHOR_TOP")
+	-- (a controller: nothing typed, the cross steps the price)
+	ns.PadSteps(card.money, L.TILE_HIGHEST, nil, function(copper) Highest(copper) Fill() end)
 	card.noMax = Skin.SmallButton(card.highest, L.NO_MAX_BUTTON, function()
 		if not card.id then return end
 		ns.SetShoppingMax(card.id, nil)
@@ -109,7 +96,7 @@ end
 -- The tiles: how many (its number), always on you, your highest price, off the list.
 local function Tiles(id, entry)
 	return {
-		{ sign = { text = entry.count or 1 }, label = L.TILE_HOW_MANY, tip = Pad() and L.TILE_HOW_MANY_DESC_PAD or L.TILE_HOW_MANY_DESC, on = card.panel == "count",
+		{ sign = { text = entry.count or 1 }, label = L.TILE_HOW_MANY, tip = U.UsingPad() and L.TILE_HOW_MANY_DESC_PAD or L.TILE_HOW_MANY_DESC, on = card.panel == "count",
 			stay = true, run = function()
 				card.panel = "count"
 				Fill()
@@ -124,7 +111,7 @@ local function Tiles(id, entry)
 				card.panel = "max"
 				Fill()
 				-- (with a controller nothing is typed: the cross steps the price instead)
-				if not (U.UsingPad and U.UsingPad()) then card.money.input:SetFocus() end
+				if not U.UsingPad() then card.money.input:SetFocus() end
 			end },
 		{ sign = { glyph = "close" }, label = L.REMOVE, tip = L.TILE_REMOVE_DESC, run = function() ns.RemoveFromShopping(id) end },
 	}
@@ -144,7 +131,7 @@ function Fill()
 	local merchant = ns.MerchantPrice and ns.MerchantPrice(id)
 	if merchant and not ns.AtAuction() then now = now .. U.SEPARATOR .. L.CHIP_AT_MERCHANT:format(U.Coins(merchant)) end
 	card.count:SetText(tostring(want))
-	card.steps:SetText(Pad() and L.CARD_STEPS_PAD or L.CARD_STEPS)
+	card.steps:SetText(U.UsingPad() and L.CARD_STEPS_PAD or L.CARD_STEPS)
 	if not card.money.input:HasFocus() then card.money:Set(entry.max or 0) end
 	-- At the auction house: searched now.
 	local rows = {}
@@ -154,7 +141,12 @@ function Fill()
 			ns.BuyItem(id, U.ItemName(id))
 		end }
 	end
-	card:Fill({ title = name or (U.ItemLabel(id)), quality = quality, icon = U.ItemIcon(id), now = now,
+	-- (as wide as the longer of the two lines under the tiles, in any language: the same whichever is shown)
+	local wide = math.ceil(math.max(BODY_WIDTH, U.Measure(card.money, "GetWidth", 180) + 8 + U.Measure(card.noMax, "GetWidth", 110),
+		32 + 6 + 44 + 6 + 32 + 10 + U.Measure(card.steps, "GetStringWidth", 0)))
+	card.counter:SetWidth(wide)
+	card.highest:SetWidth(wide)
+	card:Fill({ minWidth = wide, title = name or (U.ItemLabel(id)), quality = quality, icon = U.ItemIcon(id), now = now,
 		tiles = Tiles(id, entry), body = card.panel == "max" and card.highest or card.counter, bodyHeight = BODY_HEIGHT,
 		bodyBelow = true, rows = rows, keys = L.CARD_KEYS, onKey = OnKey })
 	if link == nil and not name then U.LoadItem(id) end

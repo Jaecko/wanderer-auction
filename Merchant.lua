@@ -26,7 +26,7 @@ local CLASS_REAGENT, CLASS_TRADE_GOODS = 5, 7
 -- (crafting reagents and trade goods only, and what your list wants: not a merchant's whole stock)
 local function Learnable(id)
 	if ns.Shopping()[id] then return true end
-	local reagents = W.Reagents and W.Reagents()
+	local reagents = W.Reagents()
 	if type(reagents) == "table" and reagents[id] then return true end
 	local class = select(6, U.ItemInstant(id))
 	return class == CLASS_REAGENT or class == CLASS_TRADE_GOODS
@@ -66,7 +66,20 @@ local visit, buyingAll = 0, false
 -- The items whose "+N" was clicked, their purchase on its way: their links put away until the bags have counted it (a
 -- second click, or the purchase on arrival, would buy them again).
 local asked = {}
-local BAGS_COUNT = 1 -- seconds the bags are given to count the last purchase
+local BAGS_LOOK, BAGS_MOST = 1, 15 -- seconds between two looks at the bags, and before the purchase is taken as lost
+-- done() once the bags hold what was bought (goals: item id -> how many then), or after a while (a slow server; bags
+-- full, a purchase refused).
+local function WhenCounted(goals, done, looks)
+	looks = looks or 1
+	C_Timer.After(BAGS_LOOK, function()
+		if looks < BAGS_MOST then
+			for id, goal in pairs(goals) do
+				if U.ItemCount(id) < goal then return WhenCounted(goals, done, looks + 1) end
+			end
+		end
+		done()
+	end)
+end
 local function BuyAll()
 	if not (open and ns.On() and ns.AutoBuy()) or buyingAll then return end
 	local list, lots, total = ns.Shopping(), {}, 0
@@ -92,14 +105,15 @@ local function BuyAll()
 		return W.Print(L.AUTOBUY_OVER:format(U.Coins(total), U.Coins(cap)))
 	end
 	if total > (Clean(Safe(GetMoney)) or 0) then return W.Print(L.AUTOBUY_NO_MONEY:format(U.Coins(total))) end
-	local said = {}
+	local said, goals = {}, {}
+	for id, count in pairs(planned) do goals[id] = U.ItemCount(id) + count end
 	for _, lot in ipairs(lots) do said[#said + 1] = L.POST_WHAT:format(lot.count, (U.ItemLabel(lot.id))) end
 	-- (one after the other, each once the last one is asked: Wanderer's purchases; said once all are asked,
 	-- the merchant still there: none was cut short)
 	buyingAll = true
 	ns.RefreshMerchant()
 	U.BuyQueue(lots, function()
-		C_Timer.After(BAGS_COUNT, function()
+		WhenCounted(goals, function()
 			buyingAll = false
 			ns.RefreshMerchant()
 		end)
@@ -111,7 +125,7 @@ end
 -- time)
 local function WhenSold(tries, mine)
 	if not open or mine ~= visit then return end
-	if (buyingAll or next(asked) or W.IsSellingJunk and W.IsSellingJunk()) and tries < 60 then
+	if (buyingAll or next(asked) or W.IsSellingJunk()) and tries < 60 then
 		return C_Timer.After(0.5, function() WhenSold(tries + 1, mine) end)
 	end
 	BuyAll()
@@ -123,12 +137,15 @@ local function BuyLacking(link)
 	if not (ns.On() and index and lack > 0) or buyingAll or asked[id] then return end
 	asked[id] = true
 	ns.RefreshMerchant()
-	U.BuyFromMerchant(index, lack, id, function()
-		C_Timer.After(BAGS_COUNT, function()
+	local goals = { [id] = U.ItemCount(id) + lack }
+	local steps = U.BuyFromMerchant(index, lack, id, function()
+		WhenCounted(goals, function()
 			asked[id] = nil
 			ns.RefreshMerchant()
 		end)
 	end)
+	-- (nothing left to buy, his stock gone meanwhile: nothing to wait for)
+	if steps == 0 then goals[id] = nil end
 end
 
 local function Link(square)
@@ -147,7 +164,7 @@ local function Link(square)
 end
 
 function ns.RefreshMerchant()
-	if not (U.BuyFromMerchant and MerchantFrame and MerchantFrame:IsShown()) then return end
+	if not (MerchantFrame and MerchantFrame:IsShown()) then return end
 	local list = ns.Shopping()
 	-- (the addon switched off: no link, those made hidden)
 	local buying = ns.On() and (MerchantFrame.selectedTab or 1) == 1 and next(list) ~= nil
@@ -170,13 +187,11 @@ end
 ns.AtStart(function()
 	local events = CreateFrame("Frame")
 	-- (his list learned on arrival, then once after a run of changes: each purchase or sale sends one)
-	local learnLater = U and U.Debounce and U.Debounce(1, function() if open and ns.On() then Learn() end end)
+	local learnLater = U.Debounce(1, function() if open and ns.On() then Learn() end end)
 	events:SetScript("OnEvent", function(_, event)
-		-- (an older Wanderer, without the purchases: Auction says it needs a newer one)
-		if not U.BuyFromMerchant then return end
 		if event == "MERCHANT_SHOW" and ns.On() then
 			Learn()
-		elseif event == "MERCHANT_UPDATE" and learnLater then
+		elseif event == "MERCHANT_UPDATE" then
 			learnLater()
 		end
 		if event == "MERCHANT_SHOW" then

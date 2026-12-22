@@ -12,6 +12,9 @@ local U = W and W.Util
 local HOUR, DAY = 3600, 86400
 local KEPT = 30 * DAY -- a price older than this says nothing more: let go
 
+-- An auction's three durations, in hours (the game's order).
+ns.DURATION_HOURS = { 2, 8, 24 }
+
 -- What Wanderer Bags says of the items (kept, for the auction house, made junk...): its marks, or none.
 local NONE = {}
 function ns.Marks()
@@ -36,7 +39,7 @@ end
 -- A debug session (Debug.lua): off, nothing written, until that file says otherwise.
 ns.debugging = false
 function ns.Debug() end
--- (the sales book, Ledger.lua: silent until that file says otherwise)
+-- (the sales book, Ledger.lua: silent until that file says otherwise; Prices and Sell are read without it too)
 function ns.VerdictText() end
 
 -- Wanderer Bags there and switched on (its marks: what "made junk" works with).
@@ -229,6 +232,11 @@ function ns.Worth(id)
 	if seen.advised then return seen.advised, math.max(0, time() - (seen.advisedAt or 0)) end
 	local value = ns.Market(id)
 	if not value then return nil end
+	-- (no day of yours: the value is Wanderer Market's of the hour, with its age)
+	if not (seen.days and seen.days[1]) then
+		local _, age = ns.MarketPrice(id)
+		return value, age or 0
+	end
 	local last = 0
 	for _, day in ipairs(seen.days) do
 		if day[2] then last = day[1] end
@@ -398,17 +406,23 @@ end
 -- An item's name for a screen (the kit's U.ItemLabel: never its number, loaded when it is not known yet).
 local function ItemName(id) return (U.ItemLabel(id)) end
 
+-- (switched off: said as every addon of the family says it, Wanderer itself off told apart)
+function ns.SayOff() W.ExtensionKit("auction", L).SayOff() end
+
 -- Asked from another addon (Wanderer Bags, Quests, Wanderer's reminders): true while Auction is on; switched off,
 -- nothing taken and said so (unless quiet), as its list's window does.
 function ns.TellOff(quiet)
 	if ns.On and ns.On() then return true end
-	if not quiet then W.Print(L.EXT_TURNED_OFF:format(L.TITLE)) end
+	if not quiet then ns.SayOff() end
 	return false
 end
 
+-- How many a line of the list may ask: a whole number, 1 to 9999.
+local function Wanted(count) return math.max(1, math.min(9999, math.floor(tonumber(count) or 1))) end
+
 -- An item added (or how many raised): said once (unless the caller says it for several).
 function ns.AddToShopping(id, count, note, quiet)
-	id, count = tonumber(id), math.max(1, tonumber(count) or 1)
+	id, count = tonumber(id), Wanted(count)
 	if not id then return false end
 	local list = ns.Shopping()
 	local entry = list[id]
@@ -417,7 +431,7 @@ function ns.AddToShopping(id, count, note, quiet)
 	local other = entry and type(note) == "string" and note ~= "" and type(entry.note) == "string"
 		and not (", " .. entry.note .. ", "):find(", " .. note .. ", ", 1, true)
 	if other then
-		entry.count = (entry.count or 1) + count
+		entry.count = Wanted((entry.count or 1) + count)
 		entry.note = entry.note .. ", " .. note
 	elseif entry then
 		entry.count = math.max(entry.count or 1, count)
@@ -459,11 +473,18 @@ function ns.ShoppingWhat(entry)
 	return entry.note or (entry.keep and L.KEEP_NOTE) or L.YOUR_LIST
 end
 
+-- The words on how to add an item (the list's page, its small window): the controller's while one is used, and without
+-- Wanderer Bags those that never speak of its gestures in the bags.
+function ns.ShoppingWords(key)
+	return U.PadWords(L, ns.BagsLoaded() and key or key .. "_ALONE")
+end
+
 -- How many you want to carry, set by hand (from your bags, the list). Once: what you already carry said,
 -- nothing added then. Always (keep, or a line kept already): it stays on the list, filled up at each merchant.
 function ns.SetShopping(id, count, note, keep)
 	id, count = tonumber(id), tonumber(count)
 	if not (id and count and count > 0) then return false end
+	count = Wanted(count)
 	local list = ns.Shopping()
 	if keep == nil then keep = list[id] and list[id].keep or false end
 	local have = Carried(id)
@@ -498,7 +519,7 @@ function ns.SetShoppingCount(id, count)
 	local entry = ns.Shopping()[tonumber(id) or -1]
 	count = tonumber(count)
 	if not (entry and count) then return false end
-	entry.count = math.max(1, math.min(9999, math.floor(count)))
+	entry.count = Wanted(count)
 	return Changed()
 end
 function ns.ToggleShoppingKeep(id)
@@ -564,7 +585,7 @@ ns.public = {
 	Sold = function(link) return ns.On and ns.On() and ns.SoldAverage and ns.SoldAverage(link) or nil end,
 	-- A name searched at the auction house (open), in the window's buying page.
 	Search = function(text) if ns.SearchFor then return ns.SearchFor(text) end end,
-	-- The auction house open, in Wanderer's window.
+	-- The auction house open, in Wanderer's window (no addon of the family asks it: for others).
 	IsOpen = function() return ns.IsShown and ns.IsShown() or false end,
 	-- Auction switched on (off: nothing added to its list, said unless quiet).
 	IsOn = function() return ns.On and ns.On() or false end,
@@ -575,12 +596,17 @@ ns.public = {
 	end,
 	-- (Auction switched off: nothing on its list, nothing taken off it)
 	InShopping = function(id) return (ns.On and ns.On()) and ns.Shopping()[tonumber(id) or -1] ~= nil or false end,
-	-- How many you want to carry, set by hand; how many the list wants (nil: not on it); off it.
+	-- What the list still lacks of an item, bags only counted (0: nothing, or not on it): the one count for all.
+	Lacking = function(id)
+		if not (ns.On and ns.On()) then return 0 end
+		return ns.Lacking(tonumber(id) or -1)
+	end,
+	-- How many you want to carry, set by hand (for others too); how many the list wants (nil: not on it); off it.
 	SetShopping = function(id, count, note, keep)
 		if not ns.TellOff() then return false end
 		return ns.SetShopping(id, count, note, keep)
 	end,
-	-- A line always on you (true), else nil.
+	-- A line always on you (true), else nil (for others too).
 	IsAlways = function(id)
 		if not (ns.On and ns.On()) then return nil end
 		local entry = ns.Shopping()[tonumber(id) or -1]
@@ -632,7 +658,7 @@ function ns.InitTooltip()
 		local priced = settings and settings.tooltip and price
 		if priced then
 			Add(L.TOOLTIP_PRICE:format(U.Coins(price), ns.Age(age)), "blue")
-			if sold then Add(L.TOOLTIP_SOLD:format(BreakUpLargeNumbers and BreakUpLargeNumbers(sold) or tostring(sold)), "blue") end
+			if sold then Add(L.TOOLTIP_SOLD:format(U.Thousands(sold)), "blue") end
 		end
 		-- On your shopping list: how many you carry, how many it wants.
 		local entry = id and ns.Shopping()[id]
@@ -644,19 +670,18 @@ function ns.InitTooltip()
 		if priced and type(link) == "string" then
 			local advice = Advice(link, price, not (copies and copies[1]))
 			if advice[1] then
-				if IsShiftKeyDown and IsShiftKeyDown() then
+				if U.PadShiftDown() then
 					for _, line in ipairs(advice) do Add(line[1], line[2] or "text", true) end
 					-- (the whole house, Wanderer Market's: what is listed, its prices, its day; the sheet's words)
 					local m = ns.MarketItem and ns.MarketItem(id)
 					if m and (m.listed or m.low) then
-						local function Count(n) return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n) end
 						local function Line(...)
 							local parts = {}
 							for index = 1, select("#", ...) do local part = select(index, ...) if part then parts[#parts + 1] = part end end
-							if parts[1] then Add(table.concat(parts, "  \194\183  "), "soft") end
+							if parts[1] then Add(table.concat(parts, U.SEPARATOR), "soft") end
 						end
 						Add(L.SHEET_HOUSE, "muted")
-						Line(m.listed and (L.SHEET_LISTED .. " " .. Count(m.listed)), m.auctions and L.SHEET_AUCTIONS:format(Count(m.auctions)))
+						Line(m.listed and (L.SHEET_LISTED .. " " .. U.Thousands(m.listed)), m.auctions and L.SHEET_AUCTIONS:format(U.Thousands(m.auctions)))
 						Line(m.low and (L.SHEET_LOW .. " " .. U.Coins(m.low)), m.median and L.SHEET_MEDIAN:format(U.Coins(m.median)))
 						Line(m.change and (L.SHEET_DAY_CHANGE .. " " .. (m.change > 0 and "+" or "") .. m.change .. " %"),
 							m.average and L.SHEET_AVERAGE:format(U.Coins(m.average)))
@@ -667,7 +692,7 @@ function ns.InitTooltip()
 			end
 		end
 		if not lines[1] then return false end
-		if U.TooltipBlock then U.TooltipBlock(tooltip, L.TOOLTIP_TITLE) end
+		U.TooltipBlock(tooltip, L.TOOLTIP_TITLE)
 		for _, line in ipairs(lines) do
 			local r, g, b = Skin.RGB(line[2])
 			tooltip:AddLine(line[1], r, g, b, line[3] and true or nil)
@@ -705,11 +730,12 @@ local function PurchaseState()
 	return WandererAuctionAccountDB
 end
 
--- (the refusals once kept for the account, and the default refusal: gone, the game is asked again)
-do
+-- (the refusals once kept for the account, and the default refusal: gone, the game is asked again; at the start only,
+-- the saved variables come after the files)
+ns.AtStart(function()
 	local state = PurchaseState()
 	state.purchase, state.restricted, state.tryDirect = nil, nil, nil
-end
+end)
 
 -- The refusal kept for a kind (what, when), or nil while it is done from Wanderer.
 function ns.Restricted(kind) return refused[kind] end
@@ -814,9 +840,8 @@ end
 -- window shown without being touched, where the player buys it. The link: the one known, else the game's.
 function ns.BuyInGame(id, link, name)
 	if not link and id then
-		local getInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
-		local _, found = U.Safe(getInfo, id)
-		link = U.Clean(found)
+		local _, found = U.ItemInfo(id)
+		link = found
 	end
 	if ns.UseGame and ns.AtAuction and ns.AtAuction() then ns.UseGame() end
 	if W and W.Print then W.Print(L.GEAR_OPENED:format(link or name or "?")) end

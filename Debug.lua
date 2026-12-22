@@ -87,7 +87,7 @@ end
 
 -- Lua errors ------------------------------------------------------------------------------------------------------
 -- The handler in place when the session began, called after each error is written down; given back at its end
--- (unless another addon put its own over ours meanwhile: then ours only stops writing).
+-- (unless another addon put its own over ours meanwhile: ours, which only stops writing, still calls the first one).
 local original, ours
 local function Get() return rawget(_G, "geterrorhandler"), rawget(_G, "seterrorhandler") end
 local function Handler(message, ...)
@@ -111,7 +111,8 @@ end
 function ns.RestoreErrorHandler()
 	if not ours then return end
 	local get, set = Get()
-	if get and set and get() == ours and original then set(original) end
+	if not (get and set) or get() ~= ours or not original then return end
+	set(original)
 	ours, original = nil, nil
 end
 
@@ -199,10 +200,8 @@ end
 -- At login: a session left on (a /reload keeps it going, a new login ends it; its lines kept).
 ns.AtStart(function()
 	local login = CreateFrame("Frame")
-	login:RegisterEvent("PLAYER_LOGIN")
 	login:RegisterEvent("PLAYER_ENTERING_WORLD")
-	login:SetScript("OnEvent", function(self, event, isLogin, isReload)
-		if event == "PLAYER_LOGIN" then return end
+	login:SetScript("OnEvent", function(self, _, isLogin, isReload)
 		self:UnregisterAllEvents()
 		local store = Store()
 		-- (a session ended more than a week ago: its lines let go, the account's file kept small)

@@ -96,9 +96,10 @@ end
 
 -- The window you switch to by its link: kept for the next visits (as the option would).
 local function Choose(replace)
-	local settings = ns.Settings()
-	if not settings then return end
-	settings.replace = replace and true or false
+	W.ChangeEverywhere(function()
+		local settings = ns.Settings()
+		if settings then settings.replace = replace and true or false end
+	end)
 end
 
 -- A page: its name, its tab's label, how it is built (once), what it does when shown and closed, and a
@@ -108,7 +109,7 @@ function ns.AddPage(name, label, build, onShow, onClose, badge, badgeTone)
 	order[#order + 1] = name
 end
 
--- What a page says under the heading's "?" (what can be done there, its keys).
+-- What a page says under the heading's "?" (what can be done there, its keys): words, or a function giving them.
 -- (padText: the same said for a controller, its buttons instead of the mouse's)
 function ns.PageHelp(name, text, padText)
 	if pages[name] then pages[name].help, pages[name].helpPad = text, padText end
@@ -119,10 +120,10 @@ end
 function ns.PageKeys(name, onKey) if pages[name] then pages[name].onKey = onKey end end
 
 -- An auction's duration (1 to 3), as the game names it (its own words: the durations are its own).
-local DURATION_KEYS, DURATION_HOURS = { "ONE", "TWO", "THREE" }, { 2, 8, 24 }
+local DURATION_KEYS = { "ONE", "TWO", "THREE" }
 function ns.DurationName(index)
 	local name = _G["AUCTION_DURATION_" .. (DURATION_KEYS[index] or "TWO")]
-	return type(name) == "string" and name or L.DURATION:format(DURATION_HOURS[index] or 8)
+	return type(name) == "string" and name or L.DURATION:format(ns.DURATION_HOURS[index] or 8)
 end
 
 function ns.IsShown() return window and window:IsShown() or false end
@@ -224,8 +225,10 @@ local function Build(self)
 	local cog = gameLook and self.cog
 	if cog then game:SetPoint("RIGHT", cog, "LEFT", -(2 + 18 + 6), 0)
 	else game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(margin + 54), -margin + 2) end
-	money = Skin.Text(self, "GameTooltipText", "soft")
-	money:SetPoint("RIGHT", game, "LEFT", -18, 0)
+	money = Skin.Text(self, "GameTooltipText", "text")
+	money:SetPoint("RIGHT", game, "LEFT", -18, -7)
+	-- ("You have", small, over it, as in the mailbox's window)
+	Skin.Caps(self, L.HEAD_YOU_HAVE):SetPoint("BOTTOMRIGHT", money, "TOPRIGHT", 0, 3)
 	-- The tabs, in a row, the one shown underlined.
 	local rule = Skin.Rule(self)
 	-- (under the title, whatever the size of the words: 35 under it as it stands at the usual size)
@@ -244,13 +247,12 @@ local function Build(self)
 		page.build(page.frame)
 		-- What can be done on this page: the heading's "?" (the suite's one place for help), shown with its page.
 		if page.help then
-			page.helpLink = Skin.Help(self, page.help, "HEADING")
+			page.helpLink = Skin.Help(self, function()
+				local words = U.UsingPad() and page.helpPad or page.help
+				if type(words) == "function" then words = words() end
+				return words
+			end, "HEADING")
 			page.helpLink:Hide()
-			if page.helpPad then
-				page.helpLink:HookScript("OnEnter", function(link)
-					if U.UsingPad and U.UsingPad() then Skin.ShowTip(link, page.helpPad, "ANCHOR_BOTTOM") end
-				end)
-			end
 		end
 	end
 	-- Keys: the page's, while the pointer is over the window (never a key taken from the game by surprise).
@@ -328,6 +330,11 @@ function ns.KeyLabel(button, word, main)
 	button.keyLabel = label
 	-- (its words on the left, the key on the right: never on top of each other, in either look)
 	local caption = button.caption or (button.GetFontString and button:GetFontString())
+	-- Room for both, with air between them (no: the key's word is the one to leave).
+	function button:KeyFits()
+		return type(caption) == "table"
+			and U.Measure(caption, "GetStringWidth", 0) + U.Measure(label, "GetStringWidth", 0) + 14 + 12 + 10 <= (self:GetWidth() or 0)
+	end
 	if type(caption) == "table" and caption.ClearAllPoints then
 		local function Place(dx, dy)
 			caption:ClearAllPoints()
@@ -376,8 +383,6 @@ end
 -- under it when it stops there. title: the tooltip's first line; floor(): the least it takes (nothing: 0);
 -- onStep(copper) once stepped.
 function ns.PadSteps(box, title, floor, onStep)
-	box:EnableMouse(true)
-	box.padTip = true
 	box.padAdjust = function(self, delta, repeats)
 		-- (held: ten at a time after a moment, a hundred after a longer one, as the kit's money boxes)
 		repeats = repeats or 0
@@ -387,7 +392,7 @@ function ns.PadSteps(box, title, floor, onStep)
 		self:Set(copper)
 		onStep(copper)
 	end
-	Skin.Tooltip(box, function() return (U.UsingPad and U.UsingPad()) and { title, L.HIGHEST_STEPS_PAD } or nil end, "ANCHOR_TOP")
+	Skin.Tooltip(box, function() return U.UsingPad() and { title, L.HIGHEST_STEPS_PAD } or nil end, "ANCHOR_TOP")
 end
 
 -- Your money, at the top.
@@ -468,12 +473,6 @@ function ns.Hear(on)
 	end
 end
 
--- A page's handler: its error reported by the game without stopping the others (outside the game, raised).
-local function Run(handler, ...)
-	if not geterrorhandler then return handler(...) end
-	xpcall(handler, geterrorhandler(), ...)
-end
-
 events:SetScript("OnEvent", function(_, event, ...)
 	if event == "AUCTION_HOUSE_SHOW" then
 		if not ns.On() then return end
@@ -493,9 +492,12 @@ events:SetScript("OnEvent", function(_, event, ...)
 		if ns.OnArrive then ns.OnArrive() end
 		return
 	elseif event == "AUCTION_HOUSE_CLOSED" then
-		return ns.Close()
+		-- (a visit of ours only: Auction off, or a page never shown, has nothing to put away)
+		if atAuction or ns.IsShown() then ns.Close() end
+		return
 	end
-	for _, handler in ipairs(ns.Events[event] or {}) do Run(handler, ...) end
+	-- (a page's error is reported, the others go on)
+	for _, handler in ipairs(ns.Events[event] or {}) do U.Try(handler, ...) end
 end)
 
 ns.Listen("PLAYER_MONEY", function() ns.ShowMoney() end)
@@ -506,31 +508,31 @@ ns.Listen("PLAYER_REGEN_ENABLED", function() ns.Keys(true) end)
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- An older Wanderer: said once, nothing taken.
-	if (W.API or 1) < 36 then return W.Print(L.NEEDS_WANDERER) end -- (36: the kit's loading screen and figures)
+	if (W.API or 1) < 38 then return W.Print(L.NEEDS_WANDERER) end -- (38: the shared words, numbers and dates)
 	MakeSwap()
-	-- A character let go in Wanderer (its characters window): its shopping list and buying let go here too.
+	-- A character let go in Wanderer (its characters window): its shopping list, buying and sales book let go here too.
 	W.OnCharacterForgotten(function(key)
 		local characters = ns.DB().characters
 		if type(characters) == "table" then characters[key] = nil end
+		if ns.ForgetLedger then ns.ForgetLedger(key) end
 	end)
 	-- Your shopping list bought here (its purchase on arrival, this character's choice): Wanderer's provisions
 	-- leave it to us then; that choice off, they restock it as before.
-	if W.AddBuyRule then
-		W.AddBuyRule(function(id) return ns.On() and ns.AutoBuy() and ns.Shopping()[id] ~= nil end)
-	end
+	W.AddBuyRule(function(id) return ns.On() and ns.AutoBuy() and ns.Shopping()[id] ~= nil end)
 	-- What Auction made junk, uncommon or better: never sold at a merchant without your click.
 	W.AddJunkRule(ns.JunkRule)
 	-- (Wanderer's verdict on items: what this auction house made junk is worth more at a merchant)
-	if W.ItemVerdict then
-		W.ItemVerdict(function(item)
-			if ns.MadeJunk(item.id) then return { keep = false, text = L.VERDICT_BETTER_AT_MERCHANT, weight = 35 } end
-		end, "auction")
-	end
+	W.ItemVerdict(function(item)
+		if not ns.On() then return end
+		-- (no longer junk in Wanderer Bags: its mark here goes with it)
+		ns.JunkRule(item.id)
+		if ns.MadeJunk(item.id) then return { keep = false, text = L.VERDICT_BETTER_AT_MERCHANT, weight = 35 } end
+	end, "auction")
 	W.RegisterExtension({
 		key = "auction",
 		addon = ADDON,
 		slash = "/wauction",
-		title = L.TITLE,
+		title = L.ADDON,
 		news = L.NEWS_LINES,
 		-- (autoBuy, buyCap: each character's now, kept with its list; read once as its start)
 		defaults = { enabled = true, replace = true, duration = "2", tooltip = true,
@@ -539,7 +541,11 @@ function ns.Init()
 		launcher = { label = L.SHOPPING, open = function() ns.ToggleList() end },
 		refresh = function()
 			-- (switched off at the auction house, its window or the game's in use: let go, the link back with it)
-			if (ns.IsShown() or atAuction) and not ns.On() then ns.Close() end
+			if not ns.On() then
+				if ns.IsShown() or atAuction then ns.Close() end
+				local sheet = ns.ItemSheetWindow and ns.ItemSheetWindow()
+				if sheet then sheet:Hide() end
+			end
 			ns.ListFollowsSwitch()
 			-- (an open merchant's links and the profession's button follow at once)
 			if ns.RefreshMerchant then ns.RefreshMerchant() end
@@ -570,13 +576,8 @@ function ns.Init()
 			o.Under(o.Toggle("AUCTION_AUTOBUY", L.AUTOBUY .. " " .. L.THIS_CHARACTER, L.AUTOBUY_DESC, false, function() return ns.AutoBuy() end,
 				function(value) ns.AutoBuy(value) end), enabled, on)
 			-- (its cap, the shopping list's own setting: here too, a click asks the new one)
-			o.Under(o.Button(L.AUTOBUY_CAP, function() return U.Coins(ns.BuyCap() * 10000) end, L.LIST_CAP_DESC, function()
-				Skin.AskText(L.LIST_CAP_ASK, tostring(ns.BuyCap()), function(text)
-					local gold = tonumber(text)
-					-- (through Wanderer: the settings drawn again with the new cap)
-					if gold and gold >= 1 then W.ChangeEverywhere(function() ns.BuyCap(gold) end) end
-				end)
-			end), enabled, function() return on() and ns.AutoBuy() end)
+			o.Under(o.Button(L.AUTOBUY_CAP, function() return U.Coins(ns.BuyCap() * 10000) end, L.LIST_CAP_DESC, function() ns.AskBuyCap() end),
+				enabled, function() return on() and ns.AutoBuy() end)
 			-- At the banker: what the list lacks, taken from the bank first (off), for this character.
 			o.Under(o.Toggle("AUCTION_FROMBANK", L.FROMBANK .. " " .. L.THIS_CHARACTER, L.FROMBANK_DESC, false, function() return ns.FromBank() end,
 				function(value) ns.FromBank(value) end), enabled, on)
@@ -603,7 +604,9 @@ function ns.Init()
 		if word and (word:lower() == "bilan" or word:lower() == "sales") then return ns.LedgerReport() end
 		-- ("/wauction fiche <item's link>": the item's sheet; Shift+click an item to write its link)
 		if word and (word:lower() == "fiche" or word:lower() == "sheet") then
-			local link = rest:match("|H(item:[^|]+)|h") and rest:match("(|c%x+|Hitem:.-|h|r)") or tonumber(rest)
+			-- (its colour as a number or a name, "|cnIQ2:": both are written by the game; an item's number: a whole one)
+			local number = #rest <= 9 and tonumber(rest:match("^%d+$")) or 0
+			local link = rest:match("(|c[^|]*|Hitem:.-|h|r)") or rest:match("|H(item:[^|]+)|h") or (number > 0 and number)
 			if link then return ns.ShowItemSheet(link) end
 			return W.Print(L.SHEET_HOW)
 		end

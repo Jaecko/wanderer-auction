@@ -5,16 +5,14 @@ local L = ns.L
 -- click opens the list.
 
 local W = Wanderer
-local U = W and W.Util
 
 -- (once Wanderer's check has passed: ns.Start, Window.lua)
 ns.AtStart(function()
-	if not (W.TownLine and U) then return end
 	W.TownLine(function()
 		if not ns.On() then return nil end
 		local lack, atMerchant = 0, 0
-		for id, entry in pairs(ns.Shopping()) do
-			if U.ItemCount(id) < (entry.count or 1) then
+		for id in pairs(ns.Shopping()) do
+			if ns.Lacking(id) > 0 then
 				lack = lack + 1
 				if ns.MerchantPrice(id) then atMerchant = atMerchant + 1 end
 			end

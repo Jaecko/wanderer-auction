@@ -15,7 +15,6 @@ local SAME = 120 -- seconds: the same mail read again (its end told in days, a l
 local FORGET = 14 * DAY -- copies back longer ago than this are no longer followed
 local STALE = 3 * DAY -- a price older than this gives no advice
 local KEPT_MAIL = 30 * DAY -- how long the auction house's letters stay
-local HOURS = { 2, 8, 24 } -- the sale's three durations
 local ROWS = 10 -- lines of /wauction bilan
 
 local function Book()
@@ -127,6 +126,16 @@ function ns.History(link)
 	return key and Item(key) or nil
 end
 
+-- A character let go in Wanderer: its copies in hand and its mailbox with it (the account's totals stay; book.owner
+-- and book.seen too, the other characters' boxes start from them).
+function ns.ForgetLedger(who)
+	local book = Book()
+	for _, item in pairs(book.items) do
+		if type(item.chars) == "table" then item.chars[who] = nil end
+	end
+	book.boxes[who], book.mail[who] = nil, nil
+end
+
 -- What this character really has: in its bags, and waiting in its mailbox (as last read). Nil: bags unknown.
 local function Owned()
 	local bags = C_Container
@@ -192,7 +201,8 @@ function ns.Posted(link, name, quantity, deposit, have, duration, asked)
 	local item = Item(key, true)
 	KeepLink(item, link)
 	local hands = Hands(item, true)
-	local ends = HOURS[duration] and time() + HOURS[duration] * 3600 or nil
+	local hours = ns.DURATION_HOURS[duration]
+	local ends = hours and time() + hours * 3600 or nil
 	local each = (tonumber(deposit) or 0) / quantity
 	-- (what a deposit costs, kept for an advice away from the auction house: this item's, and the house's rate
 	-- against the merchant's price for this duration)
@@ -216,7 +226,16 @@ function ns.Posted(link, name, quantity, deposit, have, duration, asked)
 		hands.out[#hands.out + 1] = { n = batch.n, dep = each, lost = lost, times = batch.times, at = time(), ends = ends }
 	end
 	if type(name) == "string" and name ~= "" then Book().names[name] = key end
-	Note(item, "post", quantity, tonumber(asked), tonumber(deposit), HOURS[duration])
+	Note(item, "post", quantity, tonumber(asked), tonumber(deposit), hours)
+end
+
+-- Batches in the order of their rank, the oldest first at the same one.
+local function ByRank(list, Rank)
+	table.sort(list, function(a, b)
+		local x, y = Rank(a), Rank(b)
+		if x == y then return (a.at or 0) < (b.at or 0) end
+		return x < y
+	end)
 end
 
 -- arrived: when the letter came (an hour after the sale at most). The lot it is about: one for sale then, the one that
@@ -229,15 +248,10 @@ function ns.Sold(link, quantity, earned, arrived)
 	item.earned = item.earned + earned
 	Note(item, "sold", quantity, quantity > 0 and earned / quantity or nil)
 	arrived = arrived or time()
-	local function Rank(batch)
+	local out = Hands(item, true).out
+	ByRank(out, function(batch)
 		local other = (batch.at or 0) > arrived or (batch.ends and batch.ends < arrived - LETTER)
 		return (batch.canceled and 2e11 or other and 1e11 or 0) + (batch.ends or batch.at or 0)
-	end
-	local out = Hands(item, true).out
-	table.sort(out, function(a, b)
-		local x, y = Rank(a), Rank(b)
-		if x == y then return (a.at or 0) < (b.at or 0) end
-		return x < y
 	end)
 	Take(out, quantity)
 end
@@ -281,14 +295,9 @@ function ns.CameBack(link, quantity, arrived, canceled)
 	KeepLink(item, link)
 	local hands = Hands(item, true)
 	arrived = arrived or time()
-	local function Rank(batch)
+	ByRank(hands.out, function(batch)
 		if canceled then return (batch.canceled and 0 or 1e11) + (batch.ends or batch.at or 0) end
 		return (batch.canceled and 1e11 or 0) + math.abs((batch.ends or 0) - arrived)
-	end
-	table.sort(hands.out, function(a, b)
-		local x, y = Rank(a), Rank(b)
-		if x == y then return (a.at or 0) < (b.at or 0) end
-		return x < y
 	end)
 	local taken, unknown = Take(hands.out, quantity)
 	if unknown > 0 then taken[#taken + 1] = { n = unknown, dep = 0, lost = 0, times = 0 } end
@@ -356,7 +365,7 @@ local function Advice(vendor, price, deposit, again, times, n)
 	local margin, left = ns.Verdict(vendor, price, deposit)
 	if margin <= 0 then return L.LEDGER_MERCHANT:format(U.Coins(vendor * n)), "bad" end
 	local gain = math.floor(ns.Net(price * n) - vendor * n)
-	if left == 0 then return L.LEDGER_RISK:format(U.Coins(math.floor(deposit * n + 0.5)), U.Coins(gain)), "bad" end
+	if left == 0 then return L.LEDGER_RISK:format(U.Coins(deposit * n), U.Coins(gain)), "bad" end
 	if left and times > 0 and times >= left then
 		return L.LEDGER_WARN:format(times) .. " " .. L.LEDGER_AH:format(U.Coins(gain)), "warn"
 	end
@@ -375,7 +384,7 @@ end
 local function Story(copy)
 	if copy.times == 0 then return L.LEDGER_FRESH:format(copy.n) end
 	if copy.lost <= 0 then return L.LEDGER_UNKNOWN:format(copy.n, copy.times) end
-	return L.LEDGER_COPY:format(copy.n, copy.times, U.Coins(math.floor(copy.lost * copy.n + 0.5)))
+	return L.LEDGER_COPY:format(copy.n, copy.times, U.Coins(copy.lost * copy.n))
 end
 
 -- A deposit the game told for one (the Sell page, the auction house open): the house's rate kept for the duration.
@@ -391,7 +400,7 @@ function ns.DepositFor(link)
 	local item = ns.History(link)
 	local each = item and (item.postDeposit or item.lastDeposit)
 	if each and each > 0 then return each end
-	local settings = ns.Settings and ns.Settings()
+	local settings = ns.Settings()
 	local rate = Book().rates[tostring(settings and settings.duration or "2")]
 	local vendor = ns.Vendor(link)
 	if rate and vendor > 0 then return vendor * rate end
@@ -418,9 +427,7 @@ end
 function ns.TooltipCopies(link)
 	local copies = ns.Copies(link)
 	if not copies[1] then return nil end
-	-- (Prices.lua's; without it, no advice)
-	local price, age
-	if ns.Worth then price, age = ns.Worth(Key(link)) end
+	local price, age = ns.Worth(Key(link))
 	local vendor = ns.Vendor(link)
 	local deposit = ns.History(link).lastDeposit or 0
 	local lines = {}
@@ -457,7 +464,7 @@ end
 -- The mail --------------------------------------------------------------------------------------------------------
 
 local function Pattern(name)
-	return U.FormatPattern and U.FormatPattern(_G[name])
+	return U.FormatPattern(_G[name])
 end
 
 local function Attached(index, slot)
@@ -612,7 +619,7 @@ local function Asked(location, duration, quantity, commodity, each)
 	if commodity then deposit = Safe(AH.CalculateCommodityDeposit, id, duration, quantity)
 	else deposit = Safe(AH.CalculateItemDeposit, location, duration, quantity) end
 	pending = { link = link or id, duration = duration, name = Clean(Safe(C_Item and C_Item.GetItemName, location)), quantity = quantity,
-		deposit = tonumber(Clean(deposit)) or 0, have = tonumber(Clean(Safe(C_Item and C_Item.GetItemCount, id))), at = GetTime(),
+		deposit = tonumber(Clean(deposit)) or 0, have = U.ItemCount(id), at = GetTime(),
 		each = tonumber(Clean(each)) }
 end
 
@@ -644,12 +651,14 @@ ns.AtStart(function()
 	end
 	if hooksecurefunc and C_Container and C_Container.UseContainerItem then
 		hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
+			if not ns.On() then return end
 			local merchant = rawget(_G, "MerchantFrame")
 			if not (merchant and merchant:IsShown()) then return end
 			local info = Safe(C_Container.GetContainerItemInfo, bag, slot)
 			if type(info) ~= "table" then return end
 			local link = Clean(info.hyperlink) or tonumber(Clean(info.itemID))
-			if link then ns.GaveUp(link, tonumber(Clean(info.stackCount))) end
+			-- (no merchant buys it: the click sold nothing)
+			if link and ns.Vendor(link) > 0 then ns.GaveUp(link, tonumber(Clean(info.stackCount))) end
 		end)
 	end
 	local events = CreateFrame("Frame")

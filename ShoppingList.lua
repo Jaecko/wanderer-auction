@@ -28,8 +28,8 @@ end
 -- How many items the list still lacks (those you carry enough of are leaving it).
 function ns.ShoppingLack()
 	local count = 0
-	for id, entry in pairs(ns.Shopping()) do
-		if Carried(id) < (entry.count or 1) then count = count + 1 end
+	for id in pairs(ns.Shopping()) do
+		if ns.Lacking(id) > 0 then count = count + 1 end
 	end
 	return count
 end
@@ -74,9 +74,9 @@ local function Gather()
 				tip = L.PROV_TIP }
 		end
 	end
-	-- (the short explanation under the table only while the section is there)
-	if window and window.provNote and window.provNote:IsShown() ~= (learned[1] ~= nil) then
-		window.provNote:SetShown(learned[1] ~= nil)
+	-- (the short explanation under the table only while the section is there: Layout)
+	if window and window.provLearned ~= (learned[1] ~= nil) then
+		window.provLearned = learned[1] ~= nil
 		window.Adapt()
 	end
 	Draw()
@@ -98,7 +98,6 @@ local function ProvisionMenu(owner, entry)
 		end)
 	end)
 end
-ns.ProvisionMenu = ProvisionMenu
 
 -- A name the game was fetching (heard only while the window is shown): drawn again.
 local names = CreateFrame("Frame")
@@ -118,6 +117,16 @@ local function Ask(id, keep)
 	end, 5)
 end
 
+-- The most a visit to a merchant may cost, asked (this character's; its button here says it).
+local function ShowCap() if window then window.cap:SetLabel(L.LIST_CAP:format(U.Coins(ns.BuyCap() * 10000))) end end
+function ns.AskBuyCap()
+	Skin.AskText(L.LIST_CAP_ASK, tostring(ns.BuyCap()), function(text)
+		local gold = tonumber(text)
+		if not (gold and gold >= 1) then return end
+		ns.BuyCap(gold)
+		ShowCap()
+	end, 3)
+end
 
 local function Build(self)
 	local margin = self.margin
@@ -130,7 +139,7 @@ local function Build(self)
 		intro:SetPoint("TOPLEFT", self.title, "BOTTOMLEFT", 0, -6)
 	end
 	intro:SetJustifyH("LEFT")
-	intro:SetText(L.LIST_INTRO)
+	intro:SetText(ns.ShoppingWords("LIST_INTRO"))
 	self.intro = intro
 	local spec = {
 		nameTitle = L.COL_ITEM, rowHeight = ns.ChipRowHeight(), width = WIDTH - margin * 2, rows = 8, most = 40, nameLeast = 120,
@@ -150,7 +159,6 @@ local function Build(self)
 	list = Skin.Table(self, spec)
 	ns.CapChips(list, spec)
 	list:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
-	list.empty:SetText(L.LIST_EMPTY)
 	-- (the usual rebuys' explanation, above the two switches; shown with the section)
 	self.provNote = Skin.Text(self, "GameTooltipTextSmall", "muted")
 	self.provNote:SetJustifyH("LEFT")
@@ -176,25 +184,16 @@ local function Build(self)
 	self.fromBank = Skin.Check(self, L.LIST_FROMBANK, function() return ns.FromBank() end, function(value) ns.FromBank(value) end,
 		L.FROMBANK_DESC)
 	self.fromBank:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", margin, margin + 6)
-	self.cap = Skin.SmallButton(self, "", function()
-		Skin.AskText(L.LIST_CAP_ASK, tostring(ns.BuyCap()), function(text)
-			local gold = tonumber(text)
-			if gold and gold >= 1 then
-				ns.BuyCap(gold)
-				self.cap:SetLabel(L.LIST_CAP:format(U.Coins(ns.BuyCap() * 10000)))
-			end
-		end, 3)
-	end, L.LIST_CAP_DESC)
+	self.cap = Skin.SmallButton(self, "", function() ns.AskBuyCap() end, L.LIST_CAP_DESC)
 	self.cap:SetPoint("LEFT", self.autoBuy, "RIGHT", 6, 0)
 	self:HookScript("OnHide", function() names:UnregisterEvent("GET_ITEM_INFO_RECEIVED") end)
 	self:HookScript("OnShow", function()
 		names:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-		local pad = U.UsingPad and U.UsingPad()
-		self.intro:SetText(pad and L.LIST_INTRO_PAD or L.LIST_INTRO)
-		list.empty:SetText(pad and L.LIST_EMPTY_PAD or L.LIST_EMPTY)
+		self.intro:SetText(ns.ShoppingWords("LIST_INTRO"))
+		list.empty:SetText(ns.ShoppingWords("LIST_EMPTY"))
 		self.autoBuy:Refresh()
 		self.fromBank:Refresh()
-		self.cap:SetLabel(L.LIST_CAP:format(U.Coins(ns.BuyCap() * 10000)))
+		ShowCap()
 		self.cap:SetShown(ns.AutoBuy())
 		self.search:SetShown(ns.AtAuction())
 		list.offset = 0
@@ -209,7 +208,11 @@ local function Layout(self, width, height)
 	self.intro:SetWidth(wide - (Skin.GameWindows and Skin.GameWindows() and 20 or 0))
 	self.provNote:SetWidth(wide)
 	local top = self:GetTop() and self.intro:GetBottom() and (self:GetTop() - self.intro:GetBottom() + 10) or (margin + 74)
-	list:Resize(wide, height - top - (margin + 64) - (self.provNote:IsShown() and 34 or 0))
+	-- (the usual rebuys' note gives way when it would leave less than three lines, the titles' 18 aside)
+	local room = height - top - (margin + 64)
+	local note = self.provLearned and room - 34 - 18 >= 3 * ns.ChipRowHeight() or false
+	self.provNote:SetShown(note)
+	list:Resize(wide, room - (note and 34 or 0))
 end
 
 local function Create()
@@ -225,7 +228,7 @@ function ns.ToggleList()
 	-- (off means off: said, nothing opened)
 	if not ns.On() then
 		if window then window:Hide() end
-		return W.Print(L.EXT_TURNED_OFF:format(L.TITLE))
+		return ns.SayOff()
 	end
 	if not window then Create() end
 	window:SetShown(not window:IsShown())
@@ -345,18 +348,12 @@ ns.AtStart(function()
 			Gather()
 		end
 	end)
-	-- A Shift+click on an item (your bags, a link) while the list is shown (here, or its page at the auction
-	-- house): added, how many asked.
-	if hooksecurefunc and ChatEdit_InsertLink then
-		hooksecurefunc("ChatEdit_InsertLink", function(link)
-			if not ns.On() or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()) then return end
-			local shown = (window and window:IsShown()) or ns.ShoppingPageShown()
-			if not shown then return end
-			Ask(U.ItemID(link))
-			-- (the game opens its stack splitter on the same shift-click: put away, it was for the list)
-			C_Timer.After(0, function()
-				if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end
-			end)
-		end)
-	end
 end)
+
+-- A Shift+click on an item (your bags, a link) while this window is shown, anywhere: added, how many asked (heard
+-- by Buy.lua: not while you write in the chat, and the game's stack splitter put away).
+ns.OnShiftItem(function(link)
+	if not (window and window:IsShown()) or ns.ShoppingPageShown() then return false end
+	Ask(U.ItemID(link))
+	return true
+end, true)

@@ -18,14 +18,15 @@ local Skin = W and W.Skin
 local Safe, Clean = U and U.Safe, U and U.Clean
 local AH = ns.AH
 
-local COMMODITY = Enum and Enum.ItemCommodityStatus and Enum.ItemCommodityStatus.Commodity or 2
+local STATUS = Enum and Enum.ItemCommodityStatus or { Item = 1, Commodity = 2 } -- (0: not known yet)
 local DETAIL_LEAST = 340 -- the item chosen, at its narrowest
 local DROP_HEIGHT = 40 -- the box an item is dropped on
 local LOOK_WAIT = 5 -- seconds without an answer before the next item
+local MAIL_KEEPS = 30 * 86400 -- how long the mailbox may still hold what was bought
 
 -- Kept for this character -----------------------------------------------------------------------------------
 
--- The items watched: id -> { time, commodity (true, false, nil: not known yet), key (an item's own key) }.
+-- The items watched: id -> { commodity (true, false, nil: not known yet), key (an item's own key) }.
 function ns.Deals()
 	local mine = ns.Mine()
 	mine.deals = type(mine.deals) == "table" and mine.deals or {}
@@ -38,6 +39,18 @@ function ns.Resell()
 	mine.resell = type(mine.resell) == "table" and mine.resell or {}
 	return mine.resell
 end
+-- A purchase comes by the mail: when it was made, and how many of the item you carried then (yours, never sold here).
+local function Mailed()
+	local mine = ns.Mine()
+	mine.resellSince = type(mine.resellSince) == "table" and mine.resellSince or {}
+	mine.resellOwn = type(mine.resellOwn) == "table" and mine.resellOwn or {}
+	return mine.resellSince, mine.resellOwn
+end
+local function SetResell(id, count)
+	local since, own = Mailed()
+	ns.Resell()[id] = count > 0 and count or nil
+	if count <= 0 then since[id], own[id] = nil, nil end
+end
 
 -- What a merchant gives for one (0: none buys it), by the item's id.
 local function VendorOf(id)
@@ -46,7 +59,17 @@ local function VendorOf(id)
 end
 ns.DealVendor = VendorOf
 
-local function ItemName(id) return (U.ItemLabel(id)) end
+-- Whether an item is sold as a commodity: by its place (the one in hand), else by what the game says of its key; nil
+-- while it does not know (its search's answer tells, Got).
+local function Kind(id, location)
+	local status = location and Clean(Safe(AH.GetItemCommodityStatus, location))
+	if status == STATUS.Commodity then return true elseif status == STATUS.Item then return false end
+	local key = Safe(AH.MakeItemKey, id)
+	local info = key and Safe(AH.GetItemKeyInfo, key)
+	local commodity = type(info) == "table" and Clean(info.isCommodity)
+	if type(commodity) == "boolean" then return commodity end
+	return nil
+end
 
 -- An item's key as the auction house wants it, kept as plain numbers.
 local function PlainKey(key)
@@ -60,16 +83,16 @@ function ns.AddDeal(id, commodity, key)
 	id = tonumber(id)
 	if not id then return false end
 	if VendorOf(id) <= 0 then
-		W.Print(L.DEAL_NO_MERCHANT:format(ItemName(id)))
+		W.Print(L.DEAL_NO_MERCHANT:format((U.ItemLabel(id))))
 		return false
 	end
 	local deals = ns.Deals()
 	if deals[id] then
-		W.Print(L.DEAL_ALREADY:format(ItemName(id)))
+		W.Print(L.DEAL_ALREADY:format((U.ItemLabel(id))))
 		return false
 	end
-	deals[id] = { time = time(), commodity = commodity, key = (not commodity) and PlainKey(key) or nil }
-	W.Print(L.DEAL_ADDED:format(ItemName(id)))
+	deals[id] = { commodity = commodity, key = (not commodity) and PlainKey(key) or nil }
+	W.Print(L.DEAL_ADDED:format((U.ItemLabel(id))))
 	if ns.RefreshDeals then ns.RefreshDeals() end
 	return true
 end
@@ -77,7 +100,7 @@ end
 function ns.RemoveDeal(id)
 	if not ns.Deals()[id] then return end
 	ns.Deals()[id] = nil
-	W.Print(L.DEAL_REMOVED:format(ItemName(id)))
+	W.Print(L.DEAL_REMOVED:format((U.ItemLabel(id))))
 	if ns.RefreshDeals then ns.RefreshDeals() end
 end
 
@@ -133,9 +156,7 @@ local found = {} -- item id -> its deal (this visit), false: no answer
 local queue, sent = {}, nil -- the items waiting for their search, the one asked ({ id, at })
 local chosen -- the item id shown on the right
 local detail = {}
-local buying -- a commodity's purchase under way: { id, count, cost, vendor, name }
 local bidding -- an item's purchase under way: { id, count, cost, vendor, name }
-local Guard -- (below: the game's word never coming, the purchase let go)
 
 local function Visible() return list ~= nil and list:IsVisible() end
 
@@ -201,14 +222,8 @@ end
 local function Send(id)
 	local deal = ns.Deals()[id]
 	if not deal then return false end
+	if deal.commodity == nil then deal.commodity = Kind(id) end
 	local commodity = deal.commodity
-	if commodity == nil then
-		local status = Clean(Safe(AH.GetItemCommodityStatus, id))
-		if status then
-			commodity = status == COMMODITY
-			deal.commodity = commodity
-		end
-	end
 	local key = commodity and Safe(AH.MakeItemKey, id) or deal.key or Safe(AH.MakeItemKey, id)
 	if not key then return false end
 	local order = Enum.AuctionHouseSortOrder
@@ -228,6 +243,9 @@ local function Pump()
 end
 
 local function Got(id, commodity, key)
+	-- (its kind, not known when it was asked: the answer tells it)
+	local kept = ns.Deals()[id]
+	if kept and kept.commodity == nil then kept.commodity = commodity end
 	found[id] = ns.ReadDeal(id, commodity, key)
 	sent = nil
 	Gather()
@@ -264,11 +282,15 @@ local function Watch()
 		return
 	end
 	if sent then
-		local id = sent.id
-		local full = sent.commodity and Clean(Safe(AH.HasFullCommoditySearchResults, id))
-			or (not sent.commodity and Clean(Safe(AH.HasFullItemSearchResults, sent.key)))
-		if full then
-			Got(id, sent.commodity, sent.key)
+		local id, key, commodity = sent.id, sent.key, sent.commodity
+		-- (its kind not known: the one that found something)
+		local known = commodity ~= nil
+		if commodity ~= false and Clean(Safe(AH.HasFullCommoditySearchResults, id))
+			and (known or (Clean(Safe(AH.GetNumCommoditySearchResults, id)) or 0) > 0) then
+			Got(id, true, key)
+		elseif not commodity and Clean(Safe(AH.HasFullItemSearchResults, key))
+			and (known or (Clean(Safe(AH.GetNumItemSearchResults, key)) or 0) > 0) then
+			Got(id, false, key)
 		elseif GetTime() - sent.at > LOOK_WAIT then
 			found[id], sent = false, nil
 			Draw()
@@ -291,8 +313,11 @@ local function Question(name, count, cost, vendor)
 end
 
 local function Bought(purchase)
-	local resell = ns.Resell()
-	resell[purchase.id] = (resell[purchase.id] or 0) + purchase.count
+	local id, before = purchase.id, ns.Resell()[purchase.id] or 0
+	local since, own = Mailed()
+	if not since[id] then own[id] = math.max(0, U.ItemCount(id) - before) end
+	since[id] = time()
+	SetResell(id, before + purchase.count)
 	W.Print(L.DEAL_BOUGHT:format(L.POST_WHAT:format(purchase.count, purchase.name), U.Coins(purchase.cost),
 		U.Coins(purchase.vendor * purchase.count - purchase.cost)))
 	Skin.Play("confirm")
@@ -302,23 +327,30 @@ local function Buy()
 	local id = chosen
 	local deal = id and found[id]
 	local entry = id and Entry(id)
-	if not (deal and entry and deal.gain > 0) or buying or bidding then return end
+	if not (deal and entry and deal.gain > 0) or ns.BuyingLot() or bidding then return end
 	local name = entry.link or entry.name
 	-- (the game refused a purchase from here before: the item given as a link, bought in the game's window)
 	if not ns.BuyDirect(entry.commodity) then return ns.BuyInGame(id, entry.link, entry.name) end
 	local money = Clean(Safe(GetMoney)) or 0
 	if entry.commodity then
 		if deal.cost > money then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(deal.cost))) end
-		-- The game tells the final price first (COMMODITY_PRICE_UPDATED): checked, then asked.
-		buying = { id = id, count = deal.count, cost = deal.cost, vendor = deal.vendor, name = name }
-		local took
-		ns.Click(function() took = ns.Purchase("StartCommoditiesPurchase", id, deal.count) end)
-		if took then
-			Guard(buying)
-		else
-			buying = nil
-			ns.BuyInGame(id, entry.link, entry.name)
-		end
+		local purchase = { id = id, count = deal.count, cost = deal.cost, vendor = deal.vendor, name = name }
+		ns.Click(ns.BuyLot, { id = id, count = deal.count, name = name, link = entry.link,
+			judge = function(total)
+				-- (no price given, or no gain left: someone bought the cheapest meanwhile; nothing bought, said why)
+				if total <= 0 or total >= purchase.vendor * purchase.count then
+					return "drop", L.DEAL_PRICE_MOVED:format(U.Coins(purchase.cost), U.Coins(total))
+				end
+				-- Not dearer than the page said: bought at once, no question. Dearer (the gain still there): asked.
+				if total <= purchase.cost then return "buy" end
+				purchase.cost = total
+				return "ask", Question(name, purchase.count, total, purchase.vendor)
+			end,
+			done = function(how)
+				if how == "bought" then Bought(purchase) end
+				if how == "bought" or how == "failed" then return Look(id) end
+				Draw()
+			end })
 	else
 		-- An item: its cheapest auction under the merchant's price, one per click (its price cannot move).
 		local auction = deal.auctions[1]
@@ -338,105 +370,18 @@ local function Buy()
 	end
 end
 
-local function CancelPurchase(purchase)
-	if not purchase or buying ~= purchase then return end
-	buying = nil
-	Safe(AH.CancelCommoditiesPurchase)
-end
-
-function Guard(purchase)
-	ns.Guard(purchase, function() return buying == purchase end, function()
-		CancelPurchase(purchase)
-		W.Print(L.BUY_FAILED)
-		Look(purchase.id)
-	end)
-end
-
-ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
-	if not buying then return end
-	local purchase = buying
-	total = Clean(total) or 0
-	-- (dearer than counted: someone bought the cheapest meanwhile; or no gain left: nothing bought, said why)
-	if total <= 0 or total >= purchase.vendor * purchase.count then
-		CancelPurchase(purchase)
-		W.Print(L.DEAL_PRICE_MOVED:format(U.Coins(purchase.cost), U.Coins(total)))
-		return Look(purchase.id)
-	end
-	-- Not dearer than the page said: bought at once, no question. Dearer (the gain still there): asked.
-	if total <= purchase.cost then
-		purchase.confirmed = true
-		if ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.count) then
-			Guard(purchase)
-		else
-			buying = nil
-			ns.BuyInGame(purchase.id, nil, purchase.name)
-		end
-		return
-	end
-	purchase.cost = total
-	local answered = false
-	local question = ns.AskClick(Question(purchase.name, purchase.count, total, purchase.vendor),
-		function()
-			if buying == purchase then
-				local took = ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.count)
-				answered = true
-				purchase.confirmed = true
-				if took then
-					Guard(purchase)
-				else
-					buying = nil
-					ns.BuyInGame(purchase.id, nil, purchase.name)
-				end
-			end
-		end,
-		function()
-			answered = true
-			CancelPurchase(purchase)
-		end)
-	local function Watch2()
-		if answered or buying ~= purchase then return end
-		if not Skin.IsAsking(question) then return CancelPurchase(purchase) end
-		C_Timer.After(0.5, Watch2)
-	end
-	C_Timer.After(0.5, Watch2)
-end)
-ns.Listen("COMMODITY_PRICE_UNAVAILABLE", function()
-	if not buying then return end
-	local id = buying.id
-	buying = nil
-	W.Print(L.BUY_UNAVAILABLE)
-	Look(id)
-end)
-ns.Listen("COMMODITY_PURCHASE_SUCCEEDED", function()
-	if not (buying and buying.confirmed) then return end
-	local purchase = buying
-	buying = nil
-	Bought(purchase)
-	Look(purchase.id)
-end)
 -- The game's own error on the auction house: nothing left waiting for a purchase's word.
 ns.Listen("AUCTION_HOUSE_SHOW_ERROR", function()
-	if bidding then
-		local id = bidding.id
-		bidding = nil
-		W.Print(L.BUY_FAILED)
-		Look(id)
-	end
-	if not buying then return end
-	local purchase = buying
-	CancelPurchase(purchase)
-	W.Print(L.BUY_FAILED)
-	Look(purchase.id)
-end)
-ns.Listen("COMMODITY_PURCHASE_FAILED", function()
-	if not buying then return end
-	local id = buying.id
-	buying = nil
+	if not bidding then return end
+	local id = bidding.id
+	bidding = nil
 	W.Print(L.BUY_FAILED)
 	Look(id)
 end)
-ns.Listen("ITEM_PURCHASED", function()
-	if not bidding then return end
+ns.Listen("ITEM_PURCHASED", function(itemID)
+	-- (another item's purchase, from another page: not this one's word)
+	itemID = Clean(itemID)
+	if not bidding or (itemID ~= nil and itemID ~= bidding.id) then return end
 	local purchase = bidding
 	bidding = nil
 	Bought(purchase)
@@ -444,10 +389,10 @@ ns.Listen("ITEM_PURCHASED", function()
 end)
 
 ns.Listen("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
-	if sent and sent.commodity and sent.id == id then Got(id, true) end
+	if sent and sent.commodity ~= false and sent.id == id then Got(id, true) end
 end)
 ns.Listen("ITEM_SEARCH_RESULTS_UPDATED", function(key)
-	if sent and not sent.commodity and type(key) == "table" and key.itemID == sent.id then Got(sent.id, false, sent.key) end
+	if sent and sent.commodity ~= true and type(key) == "table" and key.itemID == sent.id then Got(sent.id, false, sent.key) end
 end)
 ns.Listen("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() if Visible() then Pump() end end)
 ns.Listen("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
@@ -463,7 +408,7 @@ function DrawDetail()
 	if not detail.frame then return end
 	local entry = chosen and Entry(chosen)
 	detail.frame:SetShown(entry ~= nil)
-	detail.pick:SetShown(entry == nil)
+	detail.pick:SetShown(entry == nil and #rows > 0)
 	if not entry then return end
 	local deal = found[entry.id]
 	detail.icon:Set(entry.icon, entry.quality)
@@ -501,9 +446,9 @@ function DrawDetail()
 	end
 	-- (the offers on their way: the words animated, never a verdict before the answer)
 	if waitingWords then Skin.Waiting(detail.why, waitingWords) else Skin.Waiting(detail.why); detail.why:SetText(why) end
-	detail.buy:SetEnabled(some and deal.gain > 0 and not buying and not bidding)
+	detail.buy:SetEnabled(some and deal.gain > 0 and not ns.BuyingLot() and not bidding)
 	detail.buy:SetText(not ns.BuyDirect(entry.commodity) and L.GEAR_BUY_IN_GAME or entry.commodity and L.DEAL_BUY_ALL or L.DEAL_BUY_ONE)
-	if detail.buy.Fit then detail.buy:Fit() end
+	detail.buy:Fit()
 end
 
 local function Choose(entry)
@@ -525,7 +470,7 @@ local function Build(page)
 	search:SetHeight(32)
 	search:SetPoint("TOPRIGHT")
 	local guide = Skin.Button(page, L.DEALS_GUIDE_BUTTON, function(self)
-		if Skin.HelpOwner and Skin.HelpOwner() == self then return Skin.HideHelp(self) end
+		if Skin.HelpOwner() == self then return Skin.HideHelp(self) end
 		Guide(self)
 	end, nil, 120)
 	guide:SetHeight(32)
@@ -550,9 +495,9 @@ local function Build(page)
 		local cursor = rawget(_G, "C_Cursor")
 		local location = cursor and cursor.GetCursorItem and Safe(cursor.GetCursorItem)
 		local key = location and Safe(AH.GetItemKeyFromItem, location)
-		local status = Clean(Safe(AH.GetItemCommodityStatus, id))
+		local commodity = Kind(id, location)
 		ClearCursor()
-		ns.AddDeal(id, status and status == COMMODITY or nil, key)
+		ns.AddDeal(id, commodity, key)
 	end
 	drop:SetScript("OnReceiveDrag", Take)
 	drop:SetScript("OnMouseUp", Take)
@@ -570,9 +515,8 @@ local function Build(page)
 	list:SetPoint("TOPLEFT", drop, "BOTTOMLEFT", 0, -10)
 	-- (the words for the hand in use, told again at each opening)
 	local function Told()
-		local pad = U.UsingPad and U.UsingPad()
-		dropWords:SetText(pad and L.DEALS_DROP_PAD or L.DEALS_DROP)
-		list.empty:SetText(pad and L.DEALS_EMPTY_PAD or L.DEALS_EMPTY)
+		dropWords:SetText(U.PadWords(L, "DEALS_DROP"))
+		list.empty:SetText(U.PadWords(L, "DEALS_EMPTY"))
 	end
 	Told()
 	drop:HookScript("OnShow", Told)
@@ -586,6 +530,7 @@ local function Build(page)
 	detail.pick = Skin.Text(page, "GameTooltipText", "muted")
 	detail.pick:SetPoint("CENTER", frame, "CENTER")
 	detail.pick:SetWidth(300)
+	detail.pick:SetJustifyH("CENTER")
 	detail.pick:SetText(L.DEALS_PICK)
 	local inner = CreateFrame("Frame", nil, frame)
 	inner:SetPoint("TOPLEFT", 14, -14)
@@ -654,7 +599,7 @@ end
 
 local function Closed()
 	found, queue, sent, chosen = {}, {}, nil, nil
-	buying, bidding = nil, nil
+	bidding = nil
 end
 
 -- (how many items bring a gain now)
@@ -668,7 +613,11 @@ ns.AddPage("deals", L.DEALS, Build, Shown, Closed, Badge, "green")
 ns.PageHelp("deals", L.HELP_DEALS, L.HELP_DEALS_PAD)
 
 function ns.RefreshDeals()
-	if chosen and not ns.Deals()[chosen] then chosen = nil end
+	-- (one taken off, from here or elsewhere: its search and its gain forgotten with it, the tab's count too)
+	local deals = ns.Deals()
+	if chosen and not deals[chosen] then chosen = nil end
+	for id in pairs(found) do if not deals[id] then found[id] = nil end end
+	for index = #queue, 1, -1 do if not deals[queue[index]] then table.remove(queue, index) end end
 	if Visible() then
 		Gather()
 		for id in pairs(ns.Deals()) do
@@ -687,33 +636,28 @@ ns.Listen("GET_ITEM_INFO_RECEIVED", function(itemID)
 end)
 
 -- A Shift+click on an item (your bags, a link) while this page is shown: added.
-ns.AtStart(function()
-	if not (hooksecurefunc and ChatEdit_InsertLink) then return end
-	hooksecurefunc("ChatEdit_InsertLink", function(link)
-		if not (ns.On() and Visible()) or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()) then return end
-		local id = U.ItemID(link)
-		if not id then return end
-		local status = Clean(Safe(AH.GetItemCommodityStatus, id))
-		ns.AddDeal(id, status and status == COMMODITY or nil)
-		-- (the game opens its stack splitter on the same shift-click: put away, it was for the list)
-		C_Timer.After(0, function()
-			if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end
-		end)
-	end)
+ns.OnShiftItem(function(link)
+	local id = Visible() and U.ItemID(link)
+	if not id then return false end
+	ns.AddDeal(id, Kind(id))
+	return true
 end)
 
 -- At a merchant: what was bought to be sold back, in one click ---------------------------------------------------
 
-local selling = {}
 local function Queue()
-	local resell = ns.Resell()
+	local since, own = Mailed()
 	local lots, gain, left = {}, 0, 0
-	for id, count in pairs(resell) do
-		-- (what you no longer carry: forgotten)
+	for id, count in pairs(ns.Resell()) do
 		local carried = U.ItemCount(id)
-		if carried < count then
+		if since[id] and time() - since[id] < MAIL_KEEPS then
+			-- (some of it may still be in the mailbox: kept; only what came on top of yours is offered)
+			own[id] = math.min(own[id] or 0, carried)
+			count = math.min(count, carried - own[id])
+		elseif carried < count then
+			-- (what you no longer carry: forgotten)
 			count = carried
-			resell[id] = count > 0 and count or nil
+			SetResell(id, count)
 		end
 		if count > 0 then
 			local remaining = count
@@ -734,43 +678,33 @@ local function Queue()
 end
 ns.ResellLots = Queue -- (tests)
 
-local button
+local button, refreshSoon
 local function RefreshButton()
 	if not button then return end
-	local lots = (ns.On() and MerchantFrame and MerchantFrame:IsShown()) and Queue() or {}
-	button:SetShown(lots[1] ~= nil and not selling[1])
+	local here = ns.On() and MerchantFrame and MerchantFrame:IsShown()
+	-- (your junk being sold: one sale at a time, or the merchant refuses some; offered right after)
+	local busy = here and W.IsSellingJunk()
+	button:SetShown(here and not busy and Queue()[1] ~= nil or false)
+	if busy then refreshSoon() end
 end
+refreshSoon = U.Debounce(0.5, RefreshButton)
 
-local sold, soldGain = 0, 0
-local function SellNext()
-	local lot = table.remove(selling, 1)
-	if not lot or not (MerchantFrame and MerchantFrame:IsShown()) then
-		wipe(selling)
-		if sold > 0 then W.Print(L.DEAL_SOLD:format(sold, U.Coins(soldGain))) end
-		sold, soldGain = 0, 0
-		return RefreshButton()
-	end
-	local Container = C_Container
-	local info = Safe(Container.GetContainerItemInfo, lot.bag, lot.slot)
-	-- (the slot checked again: the bags may have changed in between)
-	if type(info) == "table" and Clean(info.itemID) == lot.id and not Clean(info.isLocked) and (Clean(info.stackCount) or 1) == lot.count then
-		Safe(Container.UseContainerItem, lot.bag, lot.slot)
-		local resell = ns.Resell()
-		local left = (resell[lot.id] or 0) - lot.count
-		resell[lot.id] = left > 0 and left or nil
-		sold, soldGain = sold + lot.count, soldGain + VendorOf(lot.id) * lot.count
-	end
-	C_Timer.After(0.25, SellNext)
-end
-
+-- Sold by Wanderer's own sale, one stack at a time, each checked again before it goes; the words are ours.
+local SALE = {
+	each = function(lot, stack) SetResell(lot.id, (ns.Resell()[lot.id] or 0) - stack) end,
+	done = function(count, gain)
+		if count > 0 then W.Print(L.DEAL_SOLD:format(count, U.Coins(gain))) end
+		RefreshButton()
+	end,
+}
 local function SellBack()
-	if selling[1] then return end
+	if W.IsSellingJunk() then return RefreshButton() end
 	local lots, _, left = Queue()
 	if not lots[1] then return end
-	for _, lot in ipairs(lots) do selling[#selling + 1] = lot end
+	-- (a merchant who buys nothing, or his buyback tab open: nothing taken, said by Wanderer)
+	if not W.SellItems(lots, SALE) then return end
 	if left > 0 then W.Print(L.DEAL_SOLD_LEFT:format(left)) end
 	button:Hide()
-	SellNext()
 end
 
 ns.AtStart(function()
@@ -797,7 +731,6 @@ ns.AtStart(function()
 	local events = CreateFrame("Frame")
 	events:SetScript("OnEvent", function(_, event)
 		if event == "MERCHANT_CLOSED" then
-			wipe(selling)
 			button:Hide()
 		else
 			RefreshButton()

@@ -33,13 +33,13 @@ local USUAL_GOOD, USUAL_DEAR = 0.9, 1.25 -- a price under 90 % of its usual one:
 local box, list, results = nil, nil, {}
 local chosen, auctions, auctionOffset, auction = nil, {}, 0, nil
 local detail, buttons = {}, {}
-local pendingSearch, pendingQuery -- waiting for the auction house to be ready
+local pendingSearch, pendingQuery -- waiting for the auction house to be ready (the search to send, a look)
 -- This page's search sent, its answer not read yet (sent again when the page comes back and another page's
 -- search took its place); that answer come while the page was put away (read when it comes back).
 local again, unread = nil, false
-local buying -- a commodity's purchase under way: { id, quantity, name }
+local last -- the last search of the visit (words or favorites): sent again by a column's title
+local buying -- a commodity's purchase under way, this page's or the good deals' (ns.BuyLot)
 local Again -- (below: the one chosen looked at again)
-local Guard -- (below: the game's word never coming, the purchase let go)
 local category -- the game's category chosen (its filters), or nil for all
 
 local Ready = ns.Ready
@@ -205,7 +205,7 @@ end
 
 -- Your recent searches (the words), the last first, for the whole account: 8 kept, one of them clicked to search
 -- again, forgotten by a right click.
-local RECENT_KEPT, RECENT_LETTERS = 8, 20
+local RECENT_KEPT, RECENT_LEAST = 8, 10 -- (cut to this many letters at the shortest)
 local recent = {} -- the buttons
 local TOP, TOP_RECENT = 88, 116 -- where the table starts: under the filters, under your recent searches too
 local function Recent()
@@ -226,37 +226,38 @@ local function Remember(text)
 	DrawRecent()
 end
 
+local DrawResults
+-- A search sent as soon as the auction house takes it, its loading screen in the results' place until then.
+-- search: the whole of it, to send it again; send: the game's call.
+local function Search(search, send)
+	-- (a result chosen: the results' place given back, else the answer is never read, Ours)
+	if chosen then Choose(nil) end
+	last, results = search, {}
+	list.empty:Hide()
+	detail.loading:Start(L.LOADING_SEARCH)
+	DrawResults()
+	if not Ready() then
+		pendingSearch = search
+		return
+	end
+	pendingSearch = nil
+	ns.browsing, again, unread = "buy", search, false
+	send()
+end
+
 local function Browse(text)
 	text = strtrim(text or "")
 	if text == "" and not category then return end
 	if text ~= "" then Remember(text) end
-	-- (a result chosen: the results' place given back, else the answer is never read, Ours)
-	if chosen then Choose(nil) end
-	if not Ready() then
-		pendingSearch = text
-		-- (kept for the auction house, which is busy: said, not left blank)
-		Skin.Waiting(list.empty, L.LOADING_SEARCH)
-		list.empty:Show()
-		return
-	end
-	pendingSearch = nil
-	Skin.Waiting(list.empty, L.LOADING_SEARCH)
-	list.empty:Show()
-	ns.browsing, again, unread = "buy", function() Browse(text) end, false
-	Safe(AH.SendBrowseQuery, Query(text))
+	Search(function() Browse(text) end, function() Safe(AH.SendBrowseQuery, Query(text)) end)
 end
 
 local function Favorites()
-	if not Ready() then return end
-	if chosen then Choose(nil) end
-	Skin.Waiting(list.empty, L.LOADING_SEARCH)
-	list.empty:Show()
-	ns.browsing, again, unread = "buy", Favorites, false
-	Safe(AH.SearchForFavorites, Sorts())
+	Search(Favorites, function() Safe(AH.SearchForFavorites, Sorts()) end)
 end
 
 local asked = false -- the rest of the results asked, not come yet
-local function DrawResults()
+function DrawResults()
 	if not (list and list:IsVisible()) then return end
 	local offset = list:Clamp(#results)
 	-- (no usual price for any of them, as for most searches of a buyer: the column left blank, not a wall of "-")
@@ -302,6 +303,7 @@ local function DrawResults()
 end
 
 local function ReadResults()
+	if pendingSearch == again then pendingSearch = nil end
 	asked, again, unread = false, nil, false
 	results = {}
 	local cheapest = {}
@@ -323,7 +325,7 @@ local function ReadResults()
 		end
 	end
 	for each, price in pairs(cheapest) do ns.Remember(each, price) end
-	Skin.Waiting(list.empty)
+	detail.loading:Stop()
 	list.empty:SetText(L.SEARCH_NONE)
 	list.empty:SetShown(not results[1])
 	DrawResults()
@@ -376,6 +378,12 @@ local function Complete()
 	if not chosen then return true end
 	if chosen.commodity then return Clean(Safe(AH.HasFullCommoditySearchResults, chosen.id)) and true or false end
 	return Clean(Safe(AH.HasFullItemSearchResults, chosen.key)) and true or false
+end
+
+-- The rest of the answer asked, once until it comes.
+local function AskMore()
+	chosen.askedMore = true
+	if chosen.commodity then Safe(AH.RequestMoreCommoditySearchResults, chosen.id) else Safe(AH.RequestMoreItemSearchResults, chosen.key) end
 end
 
 local function Buyable(entry)
@@ -445,13 +453,14 @@ end
 
 function Update()
 	if not (chosen and detail.frame) then return end
+	-- (nothing on sale: said once, in the list's place, no number to choose nor total under it)
+	for _, piece in ipairs({ detail.qty, detail.totalCaps, detail.total, detail.average }) do piece:SetShown(not chosen.nothing) end
 	local offer = Offer()
 	local commodity = chosen.commodity
 	-- Not all of them came yet: the rest asked (once until it comes), the total said after.
 	if offer.count < offer.wanted or (commodity and not offer.enough) then
 		if not Complete() and not chosen.askedMore then
-			chosen.askedMore = true
-			if commodity then Safe(AH.RequestMoreCommoditySearchResults, chosen.id) else Safe(AH.RequestMoreItemSearchResults, chosen.key) end
+			AskMore()
 			detail.total:SetText(L.SEARCHING)
 			detail.average:SetText("")
 			buttons.buy:SetEnabled(false)
@@ -505,19 +514,25 @@ function Update()
 	detail.bidBox:SetShown(detail.bidOpen and true or false)
 	local bid = detail.bidMoney:Get()
 	buttons.bid:SetEnabled(bidding and bid >= (auction.minBid or 0) and true or false)
-	if detail.item:IsShown() then
-		detail.item:SetPoint("BOTTOMRIGHT", detail.bidOpen and detail.bidBox or buttons.buy, "TOPRIGHT", 0, 10)
-		DrawAuctions()
-	end
+	detail.item:SetPoint("BOTTOMRIGHT", detail.bidOpen and detail.bidBox or buttons.buy, "TOPRIGHT", 0, 10)
+	DrawAuctions()
 end
 
 local function ShowCommodity()
 	local first = Safe(AH.GetCommoditySearchResultInfo, chosen.id, 1)
 	local unit = type(first) == "table" and Clean(first.unitPrice)
 	if unit then ns.Remember(chosen.id, unit) end
+	-- Its prices, the cheapest first: how many at each (yours left out, as in what is bought).
+	auctions = {}
+	for index = 1, Clean(Safe(AH.GetNumCommoditySearchResults, chosen.id)) or 0 do
+		local result = Safe(AH.GetCommoditySearchResultInfo, chosen.id, index)
+		local here = type(result) == "table" and (Clean(result.quantity) or 0) - (Clean(result.numOwnerItems) or 0) or 0
+		if here > 0 then auctions[#auctions + 1] = { quantity = here, unit = Clean(result.unitPrice) or 0 } end
+	end
 	local onSale = Clean(Safe(AH.GetCommoditySearchResultsQuantity, chosen.id)) or 0
+	chosen.nothing = not unit
 	Skin.Waiting(detail.sub)
-	detail.sub:SetText(unit and L.ON_SALE:format(onSale) or L.SEARCH_NONE)
+	detail.sub:SetText(unit and L.ON_SALE:format(onSale) or "")
 	Update()
 end
 
@@ -551,25 +566,44 @@ local function Rows()
 	return math.max(2, math.min(#detail.auctionRows, math.floor((height - 28) / auctionStep)))
 end
 
+-- A commodity's price: how many at that price, each; lit when a purchase of this many takes some of them.
+local function FillPrice(row, entry, taken)
+	row.chosen:SetShown(taken)
+	row.qty:SetText(tostring(entry.quantity))
+	row.buyout:SetText(U.Coins(entry.unit))
+	row.buyout:ClearAllPoints()
+	row.buyout:SetPoint("LEFT", row, "LEFT", 8 + QTY_WIDTH, 0)
+	for _, text in ipairs({ row.each, row.bid, row.bidWhat, row.time }) do text:SetText("") end
+end
+
 function DrawAuctions()
 	local rows = Rows()
 	auctionOffset = math.max(0, math.min(auctionOffset, #auctions - rows))
-	if chosen and auctions[1] and auctionOffset + rows >= #auctions and not chosen.askedMore
-		and not Clean(Safe(AH.HasFullItemSearchResults, chosen.key)) then
-		chosen.askedMore = true
-		Safe(AH.RequestMoreItemSearchResults, chosen.key)
-	end
+	if chosen and auctions[1] and auctionOffset + rows >= #auctions and not chosen.askedMore and not Complete() then AskMore() end
+	local commodity = chosen and chosen.commodity
+	detail.itsAuctions:SetShown(not commodity)
+	detail.itsPrices:SetShown(commodity and true or false)
+	-- (a commodity's prices a purchase of this many takes: the first ones, until it has enough)
+	local above, wanted = 0, commodity and Wanted() or 0
+	for index = 1, commodity and math.min(auctionOffset, #auctions) or 0 do above = above + auctions[index].quantity end
 	local anyBid = false
 	for _, entry in ipairs(auctions) do
 		if (entry.minBid or 0) > 0 or (entry.bid or 0) > 0 then anyBid = true end
 	end
-	-- (no bid possible on any of them: no column for it)
+	-- (no line, no titles; no bid possible on any of them: no column for it)
+	detail.heads[1]:SetShown(auctions[1] ~= nil)
+	detail.heads[2]:SetShown(auctions[1] ~= nil and not commodity)
 	detail.heads[3]:SetShown(anyBid)
+	detail.heads[4]:SetShown(auctions[1] ~= nil and not commodity)
+	detail.priceHead:SetShown(auctions[1] ~= nil and commodity and true or false)
 	for index, row in ipairs(detail.auctionRows) do
 		local entry = index <= rows and auctions[index + auctionOffset] or nil
 		row.entry = entry
 		row:SetShown(entry ~= nil)
-		if entry then
+		if entry and commodity then
+			FillPrice(row, entry, above < wanted)
+			above = above + entry.quantity
+		elseif entry then
 			-- (the auctions a purchase of this many takes, from the one chosen on)
 			row.chosen:SetShown(detail.series ~= nil and detail.series[entry] == true)
 			local quantity = math.max(1, entry.quantity or 1)
@@ -599,11 +633,9 @@ function DrawAuctions()
 			row.time:SetText((entry.mine and (Skin.Colorize(L.YOURS, "gold") .. "  ") or "") .. ns.TimeLeft(entry.timeLeft))
 		end
 	end
-	detail.noAuction:SetShown(#auctions == 0)
-	if detail.auctionBar then
-		detail.auctionBar:SetHeight(rows * auctionStep - 2)
-		detail.auctionBar:Set(#auctions, rows, auctionOffset)
-	end
+	detail.noAuction:SetShown(chosen ~= nil and chosen.nothing == true)
+	detail.auctionBar:SetHeight(rows * auctionStep - 2)
+	detail.auctionBar:Set(#auctions, rows, auctionOffset)
 end
 
 local function ChooseAuction(entry)
@@ -631,7 +663,8 @@ local function ShowItem()
 	local cheapest = auctions[1] and auctions[1].buyout
 	if cheapest then ns.Remember(chosen.id, math.floor(cheapest / math.max(1, auctions[1].quantity))) end
 	Skin.Waiting(detail.sub)
-	detail.sub:SetText(auctions[1] and L.ON_SALE:format(#auctions) or L.SEARCH_NONE)
+	chosen.nothing = not auctions[1]
+	detail.sub:SetText(auctions[1] and L.ON_SALE:format(#auctions) or "")
 	-- The one chosen, still there: kept; else the cheapest you can buy.
 	local keep
 	for _, entry in ipairs(auctions) do
@@ -647,7 +680,7 @@ local function ShowItem()
 	if want and auctions[1] then
 		local found
 		for _, entry in ipairs(auctions) do
-			if not found and entry.buyout == want.buyout and (not ns.GearSame or ns.GearSame(entry.link, want.link)) then found = entry end
+			if not found and entry.buyout == want.buyout and U.SamePiece(entry.link, want.link) then found = entry end
 		end
 		if found or Clean(Safe(AH.HasFullItemSearchResults, chosen.key)) then
 			chosen.want = nil
@@ -684,6 +717,7 @@ function Choose(entry, mouse)
 	detail.frame:SetShown(entry ~= nil)
 	list:SetShown(entry == nil)
 	if entry then
+		entry.nothing = nil -- (not answered yet)
 		if not entry.described then ns.Describe(entry) end
 		detail.icon:Set(entry.icon, entry.quality)
 		detail.name:SetText(entry.name or "")
@@ -697,7 +731,6 @@ function Choose(entry, mouse)
 		-- (a merchant buys it: one click to keep it among the good deals)
 		if buttons.deals then buttons.deals:SetShown(vendor > 0 and ns.Deals and not ns.Deals()[entry.id] or false) end
 		Skin.Waiting(detail.sub, L.LOADING_SEARCH)
-		detail.item:SetShown(not entry.commodity)
 		-- (one number, one to start; a series, a bid unfolded and a number let go of)
 		detail.want, detail.all, detail.bidOpen, detail.series = 1, false, false, nil
 		detail.amount:SetText("1")
@@ -710,19 +743,93 @@ end
 
 -- Buying and bidding --------------------------------------------------------------------------------------
 
+-- A commodity's purchase, one at a time for the whole addon (this page, the good deals): started in the player's
+-- click, the game's final price judged, then confirmed or let go; whatever ends it (the game's word, an error, a
+-- question left, no answer at all) ends it here. lot: { id, count, name, link (when known),
+--   judge(total): "buy", "ask" and the question's words, or "drop" and why,
+--   done(how): "bought", "failed" (the item to be looked at again), "refused" (your no), "game" (to its window) }
+local function EndLot(lot, how, words, cancel)
+	if not lot or buying ~= lot then return end
+	buying = nil
+	if cancel then Safe(AH.CancelCommoditiesPurchase) end
+	if words then W.Print(words) end
+	lot.done(how)
+end
+
+-- (the game's word never coming: let go; its question open meanwhile keeps it, ns.Guard)
+local function GuardLot(lot)
+	ns.Guard(lot, function() return buying == lot end, function() EndLot(lot, "failed", L.BUY_FAILED, true) end)
+end
+
+-- One of the two calls the game may refuse: refused, the item given in its own window.
+local function CallLot(lot, name)
+	if ns.Purchase(name, lot.id, lot.count) then return GuardLot(lot) end
+	ns.BuyInGame(lot.id, lot.link, lot.name)
+	EndLot(lot, "game")
+end
+
+local function ConfirmLot(lot)
+	if buying ~= lot then return end
+	lot.confirmed = true
+	CallLot(lot, "ConfirmCommoditiesPurchase")
+end
+
+function ns.BuyLot(lot)
+	if buying then return end
+	buying = lot
+	CallLot(lot, "StartCommoditiesPurchase")
+end
+function ns.BuyingLot() return buying ~= nil end
+
+ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
+	local lot = buying
+	if not lot then return end
+	-- (a price hidden or not given: 0, for its judge to let go)
+	local verdict, words = lot.judge(Clean(total) or 0)
+	if verdict == "drop" then return EndLot(lot, "failed", words, true) end
+	-- (no question: the call goes at once)
+	if verdict ~= "ask" then return ConfirmLot(lot) end
+	local answered = false
+	local question = ns.AskClick(words, function()
+		ConfirmLot(lot)
+		answered = true
+	end, function()
+		answered = true
+		EndLot(lot, "refused", nil, true)
+	end)
+	lot.question = question
+	-- (another question asked in its place never answers it: let go, as if refused)
+	local function Watch()
+		if answered or buying ~= lot or lot.question ~= question then return end
+		if not Skin.IsAsking(question) then return EndLot(lot, "refused", nil, true) end
+		C_Timer.After(0.5, Watch)
+	end
+	C_Timer.After(0.5, Watch)
+end)
+ns.Listen("COMMODITY_PRICE_UNAVAILABLE", function() EndLot(buying, "failed", L.BUY_UNAVAILABLE) end)
+ns.Listen("COMMODITY_PURCHASE_FAILED", function() EndLot(buying, "failed", L.BUY_FAILED) end)
+ns.Listen("COMMODITY_PURCHASE_SUCCEEDED", function() if buying and buying.confirmed then EndLot(buying, "bought") end end)
+-- (the game's own error on the auction house: nothing left waiting)
+ns.Listen("AUCTION_HOUSE_SHOW_ERROR", function() EndLot(buying, "failed", L.BUY_FAILED, true) end)
+
 -- What the button says it costs, bought: a commodity's purchase started (the game tells the final price, below), an
 -- item's cheapest auction bid on at its buyout (a series: this one, the next one at the next click).
 local function Go(offer)
 	local name = chosen.link or chosen.name
 	if chosen.commodity then
-		-- The game tells the final price first (COMMODITY_PRICE_UPDATED), compared there with the one shown.
-		buying = { id = chosen.id, quantity = offer.count, name = name, shown = offer.total }
-		if ns.Purchase("StartCommoditiesPurchase", chosen.id, offer.count) then
-			Guard(buying)
-		else
-			buying = nil
-			ns.BuyInGame(chosen.id, chosen.link, chosen.name)
-		end
+		local what = L.POST_WHAT:format(offer.count, name)
+		ns.BuyLot({ id = chosen.id, count = offer.count, name = name, link = chosen.link,
+			-- Not dearer than the button said: bought at once, no question. Dearer: asked, with both prices.
+			judge = function(total)
+				if total <= 0 then return "drop", L.BUY_FAILED end
+				if total <= offer.total then return "buy" end
+				return "ask", L.ASK_PRICE_UP:format(what, U.Coins(offer.total), U.Coins(total))
+			end,
+			done = function(how)
+				if how == "bought" then W.Print(L.BOUGHT:format(what)) end
+				if how == "bought" or how == "failed" then return Again() end
+				Update()
+			end })
 		return Update()
 	end
 	local entry = offer.list and offer.list[1]
@@ -910,7 +1017,12 @@ local function PaintQuality(toggle)
 		toggle.caption:SetTextColor(Skin.RGB("muted"))
 	end
 	toggle.caption:SetAlpha(1)
-	toggle.ground:SetColorTexture(1, 1, 1, on and 0.08 or 0.02)
+	-- (the game look: its button hides our ground and takes its own words' color back, so lit it keeps its highlight)
+	if Skin.GameWindows() then
+		if on then toggle:LockHighlight() else toggle:UnlockHighlight() end
+	else
+		toggle.ground:SetColorTexture(1, 1, 1, on and 0.08 or 0.02)
+	end
 end
 
 local function BuildFilters(page, anchor)
@@ -925,6 +1037,7 @@ local function BuildFilters(page, anchor)
 				Browse(box:GetText())
 			end, L.QUALITY_DESC, 24)
 			toggle.filter, toggle.quality = value, quality[2]
+			toggle:HookScript("OnLeave", PaintQuality)
 			toggle:SetPoint("LEFT", x, "RIGHT", x == anchor and 16 or 4, 0)
 			PaintQuality(toggle)
 			buttons.qualities[#buttons.qualities + 1] = toggle
@@ -960,11 +1073,26 @@ end
 
 -- Your recent searches under the filters, a small button each (as many as the row holds); the table lower then.
 local function Top() return (Recent()[1] and TOP_RECENT or TOP) + (detail.extra or 0) end
-local function Short(text)
-	if #text <= RECENT_LETTERS then return text end
-	-- (cut, never inside a letter of several bytes)
-	local cut = text:sub(1, RECENT_LETTERS):gsub("[\192-\255][\128-\191]*$", "")
-	return cut .. "..."
+-- Their words whole; when the row lacks room, the widest cut, letter after letter, until they all hold.
+local function LabelRecent(room)
+	local searches = Recent()
+	local count = math.min(#searches, RECENT_KEPT)
+	for index = 1, count do
+		recent[index].letters = nil
+		recent[index]:SetLabel(searches[index])
+	end
+	while true do
+		local width, widest = 0, nil
+		for index = 1, count do
+			local button = recent[index]
+			width = width + button:GetWidth() + (index > 1 and 6 or 0)
+			local letters = button.letters or #U.Letters(searches[index])
+			if letters > RECENT_LEAST and (not widest or button:GetWidth() > widest:GetWidth()) then widest = button end
+		end
+		if width <= room or not widest then return end
+		widest.letters = (widest.letters or #U.Letters(widest.search)) - 1
+		widest:SetLabel(U.Short(widest.search, widest.letters))
+	end
 end
 function DrawRecent()
 	local page = detail.page
@@ -986,19 +1114,22 @@ function DrawRecent()
 				box:SetText(self.search)
 				box:ClearFocus()
 				Browse(self.search)
-			end, function() return (U.UsingPad and U.UsingPad()) and L.RECENT_SEARCH_DESC_PAD or L.RECENT_SEARCH_DESC end, 20)
+			end, function(self)
+				local words = U.PadWords(L, "RECENT_SEARCH_DESC")
+				return self.letters and { { self.search, Skin.RGB("gold") }, words } or words
+			end, 20)
 			button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 			button.padRight, button.padRightWord = true, L.PAD_FORGET
 			recent[index] = button
 		end
-		if button then
-			button.search = text
-			if text then button:SetLabel(Short(text)) end
-			button:ClearAllPoints()
-			button:SetPoint("TOPLEFT", page, "TOPLEFT", detail.left + x, -(84 + (detail.extra or 0)))
-			x = x + (button:GetWidth() or 0) + 6
-			button:SetShown(text ~= nil and x - 6 <= room)
-		end
+		if button then button.search = text end
+	end
+	LabelRecent(room)
+	for index, button in ipairs(recent) do
+		button:ClearAllPoints()
+		button:SetPoint("TOPLEFT", page, "TOPLEFT", detail.left + x, -(84 + (detail.extra or 0)))
+		x = x + (button:GetWidth() or 0) + 6
+		button:SetShown(searches[index] ~= nil and x - 6 <= room)
 	end
 	list:SetPoint("TOPLEFT", page, "TOPLEFT", detail.left, -Top())
 	detail.frame:SetPoint("TOPLEFT", page, "TOPLEFT", detail.left, -Top())
@@ -1023,8 +1154,8 @@ local function Build(page)
 	box:SetHeight(32)
 	box:SetPoint("TOPLEFT", page, "TOPLEFT", left, 0)
 	-- Your favorites, quiet, beside the search (the row under it holds the filters, long in some languages).
-	buttons.favorites = Skin.SmallButton(page, L.FAVORITES, Favorites,
-		function() return (U.UsingPad and U.UsingPad()) and L.FAVORITES_DESC_PAD or L.FAVORITES_DESC end, 32)
+	buttons.favorites = Skin.SmallButton(page, L.FAVORITES, function() Favorites() end,
+		function() return U.PadWords(L, "FAVORITES_DESC") end, 32)
 	buttons.favorites:SetPoint("RIGHT", buttons.search, "LEFT", -8, 0)
 	box:SetPoint("RIGHT", buttons.favorites, "LEFT", -8, 0)
 	-- Under it: the levels, the rarities, usable only.
@@ -1054,13 +1185,13 @@ local function Build(page)
 	BuildFilters(page, detail.maxLevel)
 	-- The results: sorted by a click on a column's title.
 	local spec = {
-		nameTitle = L.COL_ITEM, nameLeast = 150, rowHeight = ns.ChipRowHeight(),
+		nameTitle = L.COL_ITEM, nameLeast = 200, rowHeight = ns.ChipRowHeight(),
 		width = 794, rows = 12, most = 60, onClick = Choose, onDraw = DrawResults, nameSort = "name",
 		padRight = true, padRightWord = L.PAD_CARD, -- (its right click: the item's card)
 		onSort = function(sort)
 			Saved().sort = sort
-			Browse(box:GetText())
-			DrawResults()
+			-- (what is shown, sorted: the last search sent again, whatever was typed since; else the title alone)
+			if last then last() else DrawResults() end
 		end,
 		columns = {
 			-- (as the room falls: the merchant's price leaves first, then the usual one, then the level)
@@ -1076,6 +1207,10 @@ local function Build(page)
 	list:SetPoint("TOPLEFT", page, "TOPLEFT", left, -TOP)
 	list:SetPoint("RIGHT", page, "RIGHT", 0, 0)
 	list.empty:SetText(L.SEARCH_START)
+	-- (the loading screen, in the results' place until the auction house has answered)
+	detail.loading = Skin.Loading(list)
+	detail.loading:SetPoint("TOPLEFT", list, "TOPLEFT", 10, -60)
+	detail.loading:SetPoint("TOPRIGHT", list, "TOPRIGHT", -10, -60)
 	-- (each result's "⋯", before its columns: its card, as its right click)
 	list:EachRow(function(row)
 		row.menu = Skin.RowMore(row, function(owner) if owner.entry then ResultCard(owner.menu, owner.entry) end end, row.cells.level)
@@ -1112,7 +1247,7 @@ local function Build(page)
 		list:Resize(room, height - Top())
 		rail.Fit(height)
 		if before ~= width then DrawRecent() end
-		if chosen and not chosen.commodity then DrawAuctions() end
+		if chosen then DrawAuctions() end
 	end
 	list.empty:Show()
 	-- The one chosen, in the results' place: back to them, the item, its auctions or how many, the buttons; the
@@ -1198,7 +1333,7 @@ local function Build(page)
 		end
 	end)
 	-- (left: put back what is kept; Enter and Escape leave the box, nothing more)
-	detail.amount:SetScript("OnEditFocusLost", function(self) self:SetText(tostring(Wanted())) end)
+	detail.amount:HookScript("OnEditFocusLost", function(self) self:SetText(tostring(Wanted())) end)
 	detail.amount:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	detail.amount:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	detail.amount:EnableMouseWheel(true)
@@ -1207,14 +1342,14 @@ local function Build(page)
 	detail.amount:EnableMouse(true)
 	detail.amount.padTip = true
 	detail.amount.padAdjust = function(_, delta) Step(delta > 0 and 1 or -1) end
-	Skin.Tooltip(detail.amount, function() return (U.UsingPad and U.UsingPad()) and { L.HOW_MANY, L.HOW_MANY_PAD } or nil end, "ANCHOR_TOP")
+	Skin.Tooltip(detail.amount, function() return U.UsingPad() and { L.HOW_MANY, L.HOW_MANY_PAD } or nil end, "ANCHOR_TOP")
 	-- The total, big, and under it what each costs (or what is missing).
 	local totalCaps = Skin.Caps(main, L.TOTAL_LABEL)
 	-- (the total beside how many, so that the auctions have the room; after the All button, however long its number)
 	totalCaps:SetPoint("TOPLEFT", qty, "TOPLEFT", TOTAL_AT, 0)
 	detail.totalCaps, detail.qty = totalCaps, qty
 	detail.total = Skin.Text(main, "GameTooltipHeaderText", "text")
-	if Skin.FONT and Skin.FONT.xl and detail.total.SetFontObject then detail.total:SetFontObject(Skin.FONT.xl) end
+	detail.total:SetFontObject(Skin.FONT.xl)
 	detail.total:SetPoint("TOPLEFT", totalCaps, "BOTTOMLEFT", 0, -4)
 	detail.average = Skin.Text(main, "GameTooltipText", "muted")
 	detail.average:SetPoint("TOPLEFT", detail.total, "BOTTOMLEFT", 0, -4)
@@ -1258,18 +1393,27 @@ local function Build(page)
 		auctionOffset = auctionOffset - delta
 		DrawAuctions()
 	end)
-	item:SetScript("OnSizeChanged", function() if chosen and not chosen.commodity then DrawAuctions() end end)
+	item:SetScript("OnSizeChanged", function() if chosen then DrawAuctions() end end)
 	detail.item = item
 	local itsAuctions = Skin.Caps(item, L.ITS_AUCTIONS)
 	itsAuctions:SetPoint("TOPLEFT")
+	detail.itsAuctions, detail.itsPrices = itsAuctions, Skin.Caps(item, L.ITS_PRICES)
+	detail.itsPrices:SetPoint("TOPLEFT")
+	-- (the columns' titles, one line under it, whatever the size of the words)
+	local headRow = CreateFrame("Frame", nil, item)
+	headRow:SetPoint("TOPLEFT", itsAuctions, "BOTTOMLEFT", 0, -10)
+	headRow:SetPoint("RIGHT", item, "RIGHT", -Skin.SCROLL_WIDTH, 0)
+	headRow:SetHeight(12)
 	detail.heads = {}
 	for index, text in ipairs({ L.COL_QTY, L.COL_BUYOUT, L.COL_BID, L.COL_TIME }) do
-		detail.heads[index] = Skin.Caps(item, text)
+		detail.heads[index] = Skin.Caps(headRow, text)
 	end
-	detail.heads[1]:SetPoint("TOPLEFT", itsAuctions, "BOTTOMLEFT", 8, -10)
+	detail.heads[1]:SetPoint("LEFT", headRow, "LEFT", 8, 0)
 	detail.heads[2]:SetPoint("LEFT", detail.heads[1], "LEFT", QTY_WIDTH, 0)
 	detail.heads[3]:SetPoint("LEFT", detail.heads[2], "LEFT", bidShift, 0)
-	detail.heads[4]:SetPoint("TOPRIGHT", item, "TOPRIGHT", -8 - Skin.SCROLL_WIDTH, -24)
+	detail.heads[4]:SetPoint("RIGHT", headRow, "RIGHT", -8, 0)
+	detail.priceHead = Skin.Caps(headRow, L.COL_PRICE)
+	detail.priceHead:SetPoint("LEFT", detail.heads[1], "LEFT", QTY_WIDTH, 0)
 	detail.auctionRows = {}
 	-- (two lines of the words in use: the bid, what it is, in a line)
 	local probe, probeSmall = Skin.Text(item, "GameTooltipTextSmall", "soft"), Skin.Text(item, "GameTooltipTextSmall", "muted")
@@ -1312,8 +1456,9 @@ local function Build(page)
 		end
 		-- (the game's own modified clicks first: Shift links it in the chat, Ctrl tries it on)
 		row:SetScript("OnClick", function(self)
-			if not self.entry or (U.ItemClick and U.ItemClick(self.entry.link or (chosen and chosen.link))) then return end
-			ChooseAuction(self.entry)
+			if not self.entry or U.ItemClick(self.entry.link or (chosen and chosen.link)) then return end
+			-- (a commodity's prices are taken from the cheapest up: none to choose)
+			if not (chosen and chosen.commodity) then ChooseAuction(self.entry) end
 		end)
 		Skin.ItemTooltip(row, function(self) return self.entry and self.entry.link end)
 		detail.auctionRows[index] = row
@@ -1322,7 +1467,7 @@ local function Build(page)
 		auctionOffset = math.floor(offset + 0.5)
 		DrawAuctions()
 	end)
-	detail.auctionBar:SetPoint("TOPRIGHT", item, "TOPRIGHT", 0, -26)
+	detail.auctionBar:SetPoint("TOPLEFT", detail.auctionRows[1], "TOPRIGHT", 0, 0)
 	detail.auctionBar:SetHeight(AUCTION_ROWS * auctionStep - 2)
 	detail.noAuction = Skin.Text(item, "GameTooltipTextSmall", "muted")
 	detail.noAuction:SetPoint("TOPLEFT", itsAuctions, "BOTTOMLEFT", 0, -30)
@@ -1340,20 +1485,22 @@ local function Shown()
 		if ns.browsing ~= "buy" then again() elseif unread then ReadResults() end
 	end
 	if chosen and chosen.unread then Look() end
+	-- (a purchase of the good deals ended meanwhile: the button given back)
+	if chosen and chosen.nothing ~= nil then Update() end
 	DrawResults()
 	-- (with a controller nothing is typed: the keys stay on the buttons)
-	if box and (box:GetText() or "") == "" and not category and not (U.UsingPad and U.UsingPad()) then box:SetFocus() end
+	if box and (box:GetText() or "") == "" and not category and not U.UsingPad() then box:SetFocus() end
 end
 
 local function Closed()
 	run = nil
 	Choose(nil)
-	-- (a purchase still waiting for your word: let go with the auction house)
+	-- (a purchase still waiting for your word, from here or the good deals: let go with the auction house)
 	if buying then Safe(AH.CancelCommoditiesPurchase) end
-	results, buying, again, unread = {}, nil, nil, false
-	if list then Skin.Waiting(list.empty) end
+	results, buying, again, unread, last = {}, nil, nil, false, nil
 	if detail.sub then Skin.Waiting(detail.sub) end
 	if list then
+		detail.loading:Stop()
 		list.empty:SetText(L.SEARCH_START)
 		list.empty:Show()
 	end
@@ -1381,16 +1528,8 @@ end
 -- An item's key at the auction house: with its link, its level and suffix ("of the Bear": the game files each
 -- variant under its own key).
 function ns.ItemKeyOf(id, link)
-	local key
-	if type(link) == "string" then
-		local text = link:match("item:([%-%d:]+)")
-		local suffix, count = nil, 0
-		for part in (text and text .. ":" or ""):gmatch("([^:]*):") do
-			count = count + 1
-			if count == 7 then suffix = tonumber(part) end
-		end
-		key = Safe(AH.MakeItemKey, id, Clean(Safe(C_Item and C_Item.GetDetailedItemLevelInfo, link)) or 0, suffix or 0)
-	end
+	local fields = U.ItemFields(link)
+	local key = fields and Safe(AH.MakeItemKey, id, Clean(Safe(C_Item and C_Item.GetDetailedItemLevelInfo, link)) or 0, tonumber(fields[7]) or 0)
 	return key or Safe(AH.MakeItemKey, id)
 end
 
@@ -1405,52 +1544,66 @@ function ns.BuyItem(id, name, want)
 	local entry = { key = key, id = id, name = name or "", quality = 1, want = want }
 	ns.Describe(entry)
 	-- (a search waiting or unanswered let go: this item takes its place)
-	pendingSearch, again, unread = nil, nil, false
+	pendingSearch, again, unread, last = nil, nil, false, nil
 	results = { entry }
 	list.empty:Hide()
+	detail.loading:Stop()
 	Choose(entry)
 end
 
--- An item shift-clicked (in your bags, a link) while Wanderer's window is shown: its name searched at once on the
--- Buy page, as the game's own window does, the search box chosen or not. Heard where the game passes the link on
--- (its modified click, then its insertion of a link: whichever this client calls), once per click; a link for the
--- chat, while you write there, stays the chat's.
-local searchedAt, searchedName
+-- An item shift-clicked (in your bags, a link) while Wanderer's window is shown, told to the pages: the one that takes
+-- it (fn(link) true) ends it. Heard where the game passes the link on (its modified click, then its insertion of a
+-- link: whichever this client calls), once per click; a link for the chat, while you write there, stays the chat's.
+local takers, own, heardAt, heardLink = {}, nil, nil, nil
+-- itsOwn: a window of its own (the shopping list), asked first and wherever you are; the pages, at the auction house.
+function ns.OnShiftItem(fn, itsOwn)
+	if itsOwn then own = fn else takers[#takers + 1] = fn end
+end
+local function Taken(link)
+	if own and own(link) then return true end
+	if not (ns.IsShown() and ns.AtAuction() and U.PadShiftDown()) then return false end
+	for _, take in ipairs(takers) do
+		if take(link) then return true end
+	end
+	return false
+end
 local function Writing()
-	if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() ~= nil then return true end
+	local util = rawget(_G, "ChatFrameUtil")
+	local active = ChatEdit_GetActiveWindow or (type(util) == "table" and util.GetActiveWindow) or nil
+	if active and active() ~= nil then return true end
 	-- (another line to write in has the keyboard: a whisper's answer, a note)
 	local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
 	return focus ~= nil and focus ~= box
 end
-local function ShiftSearch(link, fromBox)
+local function Shifted(link)
 	if type(link) ~= "string" or U.IsSecret(link) or not link:find("item:", 1, true) then return end
-	if not (ns.IsShown() and ns.AtAuction()) then return end
-	-- (the shopping list and the good deals take a Shift+clicked item for themselves: no search then)
-	local page = ns.CurrentPage()
-	if not fromBox and (page == "shopping" or page == "deals") then return end
-	if not fromBox and (Writing() or not (IsShiftKeyDown and IsShiftKeyDown())) then return end
-	local name = U.LinkName(link)
-	if not name then return end
-	if searchedAt == GetTime() and searchedName == name then return end
-	searchedAt, searchedName = GetTime(), name
-	ns.SearchFor(name)
-	-- (the game opens its stack splitter on the same shift-click: put away, it was a search)
-	C_Timer.After(0, function()
-		if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end
-	end)
+	if not ns.On() or Writing() then return end
+	if heardAt == GetTime() and heardLink == link then return end
+	-- (the game opens its stack splitter on the same shift-click: put away, it was for who took it)
+	if Taken(link) then
+		heardAt, heardLink = GetTime(), link
+		C_Timer.After(0, function()
+			if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end
+		end)
+	end
 end
-ns.ShiftSearch = ShiftSearch -- (tests)
+ns.ShiftSearch = Shifted -- (tests)
+
+-- Here: its name searched at once, as the game's own window does, the search box chosen or not.
+ns.OnShiftItem(function(link)
+	-- (the shopping list and the good deals take it for themselves: no search then, but with the box chosen)
+	local page = ns.CurrentPage()
+	if (page == "shopping" or page == "deals") and not (box and box:HasFocus()) then return false end
+	local name = U.LinkName(link)
+	return name ~= nil and ns.SearchFor(name)
+end)
 ns.AtStart(function()
 	if not hooksecurefunc then return end
-	if HandleModifiedItemClick then hooksecurefunc("HandleModifiedItemClick", function(link) ShiftSearch(link) end) end
-	local function Inserted(link)
-		-- (our own search box chosen: the link is its words)
-		if box and box:HasFocus() then return ShiftSearch(link, true) end
-		ShiftSearch(link)
-	end
-	if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", Inserted) end
+	-- (every modified click passes here: Ctrl, to try a piece on, is not for us)
+	if HandleModifiedItemClick then hooksecurefunc("HandleModifiedItemClick", function(link) if U.PadShiftDown() then Shifted(link) end end) end
+	if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", function(link) Shifted(link) end) end
 	local util = rawget(_G, "ChatFrameUtil")
-	if type(util) == "table" and type(util.InsertLink) == "function" then hooksecurefunc(util, "InsertLink", Inserted) end
+	if type(util) == "table" and type(util.InsertLink) == "function" then hooksecurefunc(util, "InsertLink", function(link) Shifted(link) end) end
 end)
 
 -- Events --------------------------------------------------------------------------------------------------
@@ -1467,7 +1620,15 @@ local function Visible() return list and list:IsVisible() end
 local function Ours() return Visible() and ns.browsing == "buy" end
 
 ns.Listen("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
-	if pendingSearch then Browse(pendingSearch) elseif pendingQuery then Look() end
+	if pendingSearch then pendingSearch() elseif pendingQuery then Look() end
+end)
+-- (what was asked, thrown away by the busy auction house: asked again once it is free)
+ns.Listen("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
+	if again and ns.browsing == "buy" and not chosen then
+		pendingSearch = pendingSearch or again
+	elseif chosen and chosen.nothing == nil then
+		pendingQuery = true
+	end
 end)
 -- (the page put away meanwhile: read when it comes back)
 local function Answer()
@@ -1482,12 +1643,13 @@ ns.Listen("AUCTION_HOUSE_BROWSE_FAILURE", function()
 		return
 	end
 	again = nil
-	Skin.Waiting(list.empty)
+	detail.loading:Stop()
 	list.empty:SetText(L.SEARCH_NONE)
 	list.empty:Show()
 end)
 local describeSoon = U.Debounce(0.2, function()
-	if not Visible() then return end
+	-- (the results, or the one chosen in their place)
+	if not (Visible() or (detail.frame and detail.frame:IsVisible())) then return end
 	if chosen and not chosen.described then
 		local wasCommodity = chosen.commodity and true or false
 		if ns.Describe(chosen) then
@@ -1517,7 +1679,7 @@ end
 ns.Listen("COMMODITY_SEARCH_RESULTS_ADDED", function(id)
 	if not (chosen and chosen.commodity and id == chosen.id) then return end
 	chosen.askedMore = false
-	if detail.frame:IsVisible() then Update() end
+	if detail.frame:IsVisible() then ShowCommodity() end
 end)
 ns.Listen("ITEM_SEARCH_RESULTS_ADDED", function(key)
 	if not (chosen and not chosen.commodity and type(key) == "table" and key.itemID == chosen.id) then return end
@@ -1537,109 +1699,21 @@ ns.Listen("ITEM_SEARCH_RESULTS_UPDATED", function(key)
 		if detail.frame:IsVisible() then ShowItem() else chosen.unread = true end
 	end
 end)
--- A commodity's purchase let go: the game told (the price it holds for you released), nothing left waiting.
-local function CancelPurchase(purchase)
-	if not purchase or buying ~= purchase then return end
-	buying = nil
-	Safe(AH.CancelCommoditiesPurchase)
-end
-
-function Guard(purchase)
-	ns.Guard(purchase, function() return buying == purchase end, function()
-		CancelPurchase(purchase)
-		W.Print(L.BUY_FAILED)
-		Again()
-	end)
-end
-
--- Its question no longer the one shown: answered, closed, or another asked in its place (which never answers
--- the first). Wanderer's kit says it.
-local function Replaced(question)
-	return not Skin.IsAsking(question)
-end
-
--- A commodity: the game's final price, then your word. Another question asked in its place: the purchase let
--- go, as if refused (never left pending behind it).
-ns.Listen("COMMODITY_PRICE_UPDATED", function(_, total)
-	if not buying then return end
-	local purchase = buying
-	total = Clean(total)
-	if not total then
-		CancelPurchase(purchase)
-		W.Print(L.BUY_FAILED)
-		return Again()
-	end
-	-- Not dearer than the button said: bought at once, no question. Dearer: asked, with both prices.
-	if total <= (purchase.shown or 0) then
-		if ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.quantity) then
-			Guard(purchase)
-		else
-			buying = nil
-			ns.BuyInGame(purchase.id, nil, purchase.name)
-		end
-		return Update()
-	end
-	local text = L.ASK_PRICE_UP:format(L.POST_WHAT:format(purchase.quantity, purchase.name), U.Coins(purchase.shown or 0), U.Coins(total))
-	local answered = false
-	local question = ns.AskClick(text,
-		function()
-			if buying ~= purchase then answered = true return end
-			local took = ns.Purchase("ConfirmCommoditiesPurchase", purchase.id, purchase.quantity)
-			answered = true
-			if took then
-				Guard(purchase)
-			else
-				buying = nil
-				ns.BuyInGame(purchase.id, nil, purchase.name)
-			end
-		end,
-		function()
-			answered = true
-			CancelPurchase(purchase)
-		end)
-	purchase.question = question
-	local function Watch()
-		-- (answered, or asked again for a new price: that question watched instead)
-		if answered or buying ~= purchase or purchase.question ~= question then return end
-		if Replaced(question) then return CancelPurchase(purchase) end
-		C_Timer.After(0.5, Watch)
-	end
-	C_Timer.After(0.5, Watch)
-end)
-ns.Listen("COMMODITY_PRICE_UNAVAILABLE", function()
-	buying = nil
-	W.Print(L.BUY_UNAVAILABLE)
-	Again()
-end)
-ns.Listen("COMMODITY_PURCHASE_SUCCEEDED", function()
-	if buying then W.Print(L.BOUGHT:format(L.POST_WHAT:format(buying.quantity, buying.name))) end
-	buying = nil
-	Again()
-end)
--- The game's own error on the auction house: nothing left waiting for a purchase's word.
+-- The game's own error on the auction house: no single purchase nor bid left waiting for its word (a series stops).
 ns.Listen("AUCTION_HOUSE_SHOW_ERROR", function()
 	ns.Bought, ns.BidOn = nil, nil
-	-- (a series stops at an error)
-	if run then
-		run = nil
-		if chosen then Update() end
-	end
-	if not buying then return end
-	local purchase = buying
-	CancelPurchase(purchase)
-	W.Print(L.BUY_FAILED)
-	Again()
+	if not run then return end
+	run = nil
+	if chosen then Update() end
 end)
-ns.Listen("COMMODITY_PURCHASE_FAILED", function()
-	buying = nil
-	W.Print(L.BUY_FAILED)
-	Again()
-end)
-ns.Listen("ITEM_PURCHASED", function()
+ns.Listen("ITEM_PURCHASED", function(itemID)
+	-- (another item's purchase while this one waits: not its word)
+	itemID = Clean(itemID)
+	local waiting = run and run.waiting
+	if waiting and chosen and itemID ~= nil and itemID ~= chosen.id then return end
 	if ns.Bought then W.Print(L.BOUGHT:format(ns.Bought)) end
 	ns.Bought = nil
 	-- A series: this auction is bought for good (never shown nor bought again), the next one is ready to buy.
-	local waiting = run and run.waiting
 	if waiting then
 		sold[waiting.entry.id] = true
 		run.left = run.left - math.max(1, waiting.entry.quantity or 1)

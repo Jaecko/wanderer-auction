@@ -95,7 +95,7 @@ local function Words(link, vendor, price, deposit, merchant)
 	-- What its returns cost on the way to a sale: a deposit lost each time it comes back.
 	local returns = chance and (deposit or 0) * (100 - chance) / chance or 0
 	if not merchant and vendor > 0 and net > vendor and net - returns <= vendor then
-		return L.MARKET_MERCHANT:format(chance, U.Coins(math.floor(returns + 0.5))), "bad"
+		return L.MARKET_MERCHANT:format(chance, U.Coins(returns)), "bad"
 	end
 	if not merchant then
 		local moment, gain, hours = Moment(item, tonumber(date("%H")) or 0)

@@ -11,10 +11,11 @@ local U = W and W.Util
 local Safe, Clean = U and U.Safe, U and U.Clean
 
 local STEP = 0.3 -- seconds between two moves (the game confirms each one)
-local MAX_STEPS = 60
+local MAX_STEPS, MAX_WAITS = 200, 33 -- the most moves in a visit, the most waits in a row (about ten seconds)
 
 local taken -- item id -> how many, this visit
-local steps = 0
+local steps, waits = 0, 0
+local moving -- the move made, not seen in your bags yet: { id, had, count }
 local atBank = false
 
 -- An empty slot of your bags that takes the item (a profession's bag only for its own goods; nil: none).
@@ -44,28 +45,37 @@ local function Room(id)
 	return bag, slot, math.huge
 end
 
--- The next move: an item the list lacks, found in the bank, brought to the bags. true: one was made (or one
--- waits for the game), false: nothing more to do, "full": no room.
+-- The next move: an item the list lacks, found in the bank, brought to the bags. true: one was made, "wait": the
+-- game is waited for, false: nothing more to do, "full": no room, "stopped": too many already.
 local function Move()
 	local container = C_Container or {}
 	local list = ns.Shopping()
-	-- (something already in hand, yours: never touched; wait for it to go, the step cap ends the wait)
-	if CursorHasItem and CursorHasItem() then return true end
+	-- (something already in hand, yours: never touched; wait for it to go)
+	if CursorHasItem and CursorHasItem() then return "wait" end
 	-- (a move not confirmed yet by the game: its items locked, the counts not updated; wait for it)
 	local waiting = false
 	U.EachBagItem(function(_, _, info) if Clean(info.isLocked) then waiting = true end end)
-	if waiting then return true end
+	if waiting then return "wait" end
+	-- (counted once it is in your bags: the game may refuse a move without a word)
+	if moving then
+		local came = U.ItemCount(moving.id) - moving.had
+		if came <= 0 then return "wait" end
+		taken[moving.id] = (taken[moving.id] or 0) + math.min(came, moving.count)
+		moving = nil
+	end
 	for _, bag in ipairs(U.BankIDs()) do
 		for slot = 1, Clean(Safe(container.GetContainerNumSlots, bag)) or 0 do
 			local info = Safe(container.GetContainerItemInfo, bag, slot)
 			local id = type(info) == "table" and Clean(info.itemID)
 			local lack = id and list[id] and ns.Lacking(id) or 0
 			if lack > 0 then
-				if Clean(info.isLocked) then return true end
+				if steps >= MAX_STEPS then return "stopped" end
+				if Clean(info.isLocked) then return "wait" end
 				local toBag, toSlot, room = Room(id)
 				if not toBag then return "full" end
 				local count = Clean(info.stackCount) or 1
 				local moved = math.min(count, lack, room)
+				local had = U.ItemCount(id)
 				if moved < count then
 					Safe(container.SplitContainerItem, bag, slot, moved)
 				else
@@ -77,7 +87,7 @@ local function Move()
 					if ClearCursor then ClearCursor() end
 					return false
 				end
-				taken[id] = (taken[id] or 0) + moved
+				moving = { id = id, had = had, count = moved }
 				return true
 			end
 		end
@@ -101,14 +111,19 @@ local function Step()
 	end
 	-- (Wanderer Bags putting your marked items in: waited for, without spending a step)
 	if type(WandererBags) == "table" and WandererBags.Moving and WandererBags.Moving() then return C_Timer.After(STEP, Step) end
-	steps = steps + 1
-	local result = steps <= MAX_STEPS and Move() or false
+	local result = Move()
 	if result == true then
-		C_Timer.After(STEP, Step)
-		return
+		steps, waits = steps + 1, 0
+		return C_Timer.After(STEP, Step)
+	elseif result == "wait" then
+		waits = waits + 1
+		if waits <= MAX_WAITS then return C_Timer.After(STEP, Step) end
+		result = "stopped"
 	end
 	if result == "full" then W.Print(L.FROMBANK_FULL) end
 	Said()
+	-- (some may be left there: said, never passed off as the end)
+	if result == "stopped" then W.Print(L.FROMBANK_MORE) end
 	taken = nil
 	if ns.RefreshShopping then ns.RefreshShopping() end
 end
@@ -125,7 +140,7 @@ ns.AtStart(function()
 		atBank = true
 		-- (Shift held on arrival: nothing taken)
 		if not (ns.On() and ns.FromBank() and next(ns.Shopping())) or U.IsSkipping() or InCombatLockdown() then return end
-		taken, steps = {}, 0
+		taken, steps, waits, moving = {}, 0, 0, nil
 		C_Timer.After(0.5, Step)
 	end)
 end)

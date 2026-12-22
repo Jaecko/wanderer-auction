@@ -62,24 +62,21 @@ local function NotForAuction(id)
 	local ok, kept = pcall(fn, id)
 	return not ok or kept and true or false
 end
-local function OutfitPieces()
-	if type(Marks().NotForAuction) == "function" then return nil end
+-- The pieces of your outfits (Wanderer Outfits), nil without it.
+local function Pieces()
 	local api = type(WandererOutfits) == "table" and WandererOutfits.Pieces
 	if type(api) ~= "function" then return nil end
 	local ok, pieces = pcall(api)
 	return ok and type(pieces) == "table" and pieces or nil
 end
+local function OutfitPieces()
+	if type(Marks().NotForAuction) == "function" then return nil end
+	return Pieces()
+end
 
 -- Your bags ---------------------------------------------------------------------------------------------------
 
--- What a quest of your log still asks you to carry: { quest, have, need } or nil (a finished objective asks nothing).
--- (a quest filled but not handed in still needs its items: it keeps them too)
-local function ActiveQuestNeed(id)
-	return W.QuestNeed(id)
-end
-ns.SellQuestNeed = ActiveQuestNeed -- (tests)
-
--- Everything your bags can sell here (not what a quest still asks, unless you set it aside for the auction house
+-- Everything your bags can sell here (not what a quest still asks, filled but not handed in too (W.QuestNeed), unless you set it aside for the auction house
 -- yourself: that choice wins, and the detail says so): a commodity once (all its stacks), identical items
 -- once (the same link), set aside for the auction house first; a title before each part.
 local function Read()
@@ -88,7 +85,7 @@ local function Read()
 	U.EachBagItem(function(bag, slot, info)
 		local id = Clean(info.itemID)
 		local location = ItemLocation and ItemLocation:CreateFromBagAndSlot(bag, slot)
-		local quest = id and ActiveQuestNeed(id)
+		local quest = id and W.QuestNeed(id)
 		if location and id and not Clean(info.isBound) and not NotForAuction(id) and not (pieces and pieces[id])
 			and (not quest or Mark("IsForAuction", id)) and Clean(Safe(AH.IsSellItemValid, location, false)) then
 			local commodity = Clean(Safe(AH.GetItemCommodityStatus, location)) == COMMODITY
@@ -158,14 +155,13 @@ ns.Keep = Keep
 -- An item's starting bid: this share of its buyout, kept to the copper (some auction houses refuse an item
 -- without one), never equal to it; shown in the money card. A commodity has none.
 local BID_SHARE = 0.95
-ns.BID_SHARE = BID_SHARE
 local function StartBid(buyout)
 	if not buyout or buyout <= 1 then return nil end
 	local bid = Keep(math.floor(buyout * BID_SHARE))
 	if bid >= buyout then bid = copperRefused and buyout - SILVER or buyout - 1 end
 	return bid > 0 and bid or nil
 end
-ns.StartBid = StartBid
+ns.StartBid = StartBid -- (tests)
 
 -- What a merchant gives for one, and the least price that brings more here once the cut and the deposit are taken
 -- (the deposit as the sales book knows it: this item's, else your sales' rate; none known yet: the cut alone).
@@ -197,7 +193,7 @@ end
 -- An item (not a commodity) that stacks: one per auction (what the game does with part of a stack of such an
 -- item is not sure on this server: a whole stack at the price of one would be lost money).
 local function OnePerAuction(entry)
-	return not entry.commodity and (entry.stacked or (U.ItemMaxStack(entry.id) or 1) > 1) and true or false
+	return not entry.commodity and (entry.stacked or U.ItemMaxStack(entry.id) > 1) and true or false
 end
 -- How many can be posted at once.
 local function Most(entry)
@@ -492,12 +488,25 @@ local function Duration()
 	return (duration == 1 or duration == 3) and duration or 2
 end
 
+-- The keys' words on the two buttons: never with a controller, nor without room beside the button's own words.
+local function ShowKeys()
+	local keys = not U.UsingPad()
+	detail.post.keyLabel:SetShown(keys and Ready() and detail.post:KeyFits())
+	detail.skip.keyLabel:SetShown(keys and detail.skip:KeyFits())
+end
+
+-- The number being written: in its line, or on the controller's keyboard.
+local function WritingQuantity()
+	local board = rawget(_G, "WandererPadKeyboard")
+	return detail.qtyBox:HasFocus() or (board and board:IsShown() and board.input == detail.qtyBox) or false
+end
+
 local WHY = { yours = "WHY_YOURS", match = "WHY_MATCH", crowd = "WHY_CROWD", between = "WHY_BETWEEN", low = "WHY_LOW", memory = "WHY_MEMORY" }
 function UpdateSale()
 	if not (selected and detail.frame) then return end
 	local quantity, most = Quantity()
 	local price = detail.price or 0
-	if not detail.qtyBox:HasFocus() then detail.qtyBox:SetText(tostring(quantity)) end
+	if not WritingQuantity() then detail.qtyBox:SetText(tostring(quantity)) end
 	detail.max:SetText(L.SELL_MAX:format(most))
 	detail.max:Fit()
 	detail.max:SetEnabled(not OnePerAuction(selected) and most > 1)
@@ -538,7 +547,7 @@ function UpdateSale()
 	-- (a quest asks for it: said, though you set it aside yourself)
 	local quest = selected.quest
 	if quest then words[#words + 1] = L.SELL_QUEST_NOTE:format(quest.quest or "", quest.need or 0, selected.count or quest.have or 0) end
-	detail.usual:SetText(table.concat(words, "  ·  "))
+	detail.usual:SetText(table.concat(words, U.SEPARATOR))
 	-- The money.
 	local deposit = Deposit(selected, Duration(), quantity)
 	if deposit and deposit > 0 and ns.NoteDeposit then ns.NoteDeposit(selected.link, Duration(), deposit / math.max(1, quantity)) end
@@ -565,7 +574,7 @@ function UpdateSale()
 	detail.post:SetEnabled(price > 0 and Ready() and (selected.searched or detail.typed) and true or false)
 	detail.skip:SetEnabled(ns.SellNext() ~= nil)
 	detail.post:SetText(posting and L.SELL_SENDING or (not ns.Ready()) and L.SELL_WAIT or ns.Restricted("post") and L.SELL_POST_IN_GAME or L.SELL_POST)
-	detail.post.keyLabel:SetShown(Ready() and not (U.UsingPad and U.UsingPad()))
+	ShowKeys()
 	detail.what:SetText(OnePerAuction(selected) and L.SELL_ONE_EACH or "")
 	-- How many sell cheaper.
 	if selected.levels and selected.levels[1] and price > 0 then
@@ -643,6 +652,8 @@ function Draw()
 		row:Fill(entry, entry ~= nil and entry == selected, values)
 	end
 	list.empty:SetShown(#entries == 0)
+	-- ("choose an item": only when there is one to choose)
+	detail.pick:SetShown(selected == nil and #entries > 0)
 end
 
 -- What is for sale now, on the right: one line per price (the advised place among them, a line of its own when
@@ -698,7 +709,7 @@ function DrawLevels()
 	end
 	detail.toDeals:SetShown(offered)
 	detail.toDeals:SetLabel(cheap and Skin.Colorize(L.DEAL_WATCH, "gold") or L.DEAL_WATCH)
-	-- (the buyers on their way: animated, "nobody" only once the answer is come)
+	-- (the sellers on their way: animated, "nobody" only once the answer is come)
 	if entry and not levels then
 		Skin.Waiting(levelsList.empty, L.LOADING_BUYERS)
 	else
@@ -722,7 +733,7 @@ function Select(entry)
 	selected = entry
 	if not detail.frame then return end
 	detail.frame:SetShown(entry ~= nil)
-	detail.pick:SetShown(entry == nil)
+	detail.pick:SetShown(entry == nil and #entries > 0)
 	levelsList:SetShown(entry ~= nil)
 	detail.levelsCaps:SetShown(entry ~= nil)
 	detail.levelsHint:SetShown(entry ~= nil)
@@ -732,6 +743,8 @@ function Select(entry)
 		detail.name:SetText(entry.name or "")
 		Skin.Quality(detail.name, entry.quality)
 		detail.sub:SetText(L.IN_BAGS:format(entry.count))
+		-- (a number being written was the last item's)
+		if detail.qtyBox:HasFocus() then detail.qtyBox:ClearFocus() end
 		detail.qty, detail.typed = nil, false
 		if detail.priceBox.input:HasFocus() then detail.priceBox.input:ClearFocus() end
 		-- The price remembered at once, the search corrects it.
@@ -769,6 +782,21 @@ local function Move(delta)
 	Select(entry)
 end
 
+-- The item chosen, found again in the list just read, with what was looked up of it; false when it is gone.
+local function Relink()
+	local before, still = selected, nil
+	for _, entry in ipairs(entries) do
+		if not entry.header and entry.id == before.id and (before.commodity or entry.link == before.link) then still = entry end
+	end
+	if not still then return false end
+	for _, key in ipairs({ "key", "levels", "searched", "silent" }) do still[key] = before[key] end
+	if look.sent == before then look.sent = still end
+	if look.want == before then look.want = still end
+	selected = still
+	detail.sub:SetText(L.IN_BAGS:format(still.count))
+	return true
+end
+
 local function Refresh()
 	if not (list and list:IsVisible()) then return end
 	local before = selected
@@ -776,16 +804,7 @@ local function Refresh()
 	for index, entry in ipairs(entries) do if entry == before then at = index end end
 	entries = Read()
 	if before then
-		local still
-		for _, entry in ipairs(entries) do
-			if not entry.header and entry.id == before.id and (before.commodity or entry.link == before.link) then still = entry end
-		end
-		if still then
-			for _, key in ipairs({ "key", "levels", "searched", "silent" }) do still[key] = before[key] end
-			if look.sent == before then look.sent = still end
-			if look.want == before then look.want = still end
-			selected = still
-			detail.sub:SetText(L.IN_BAGS:format(still.count))
+		if Relink() then
 			UpdateSale()
 		else
 			-- (all of it posted: the next one in the list, where it stood)
@@ -918,7 +937,7 @@ local function Build(page)
 	detail.levelsCaps:SetPoint("TOPLEFT", page, "TOPRIGHT", -levelsWidth, 0)
 	detail.levelsCaps:Hide()
 	levelsList = Skin.Table(page, {
-		nameTitle = L.LEVEL_PRICE, width = levelsWidth, rows = 12, most = 40, nameLeast = 70, icon = false, rowHeight = Skin.ROW and Skin.ROW.normal or 34,
+		nameTitle = L.LEVEL_PRICE, width = levelsWidth, rows = 12, most = 40, nameLeast = 70, icon = false, rowHeight = Skin.ROW.normal,
 		onDraw = function() DrawLevels() end,
 		onClick = function(level) SetPrice(level.price) end,
 		-- (how many are sold leaves first when the room is short: the tag, "advised", stays)
@@ -949,6 +968,11 @@ local function Build(page)
 		detail.levelsHint:SetWidth(levelsWidth - 12)
 		detail.frame:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -(levelsWidth + ns.GAP), STRIP)
 		-- (the height beyond the first one shared as air between the blocks, up to 14 each)
+		-- (the main button stays the widest, whatever the language: the next one takes 45 % of the room at most)
+		local least = U.Measure(detail.skip.caption, "GetStringWidth", 60) + 28
+		detail.skip:SetWidth(math.max(least, math.min(least + U.Measure(detail.skip.keyLabel, "GetStringWidth", 60) + 16,
+			math.floor((width - listWidth - levelsWidth - 2 * ns.GAP) * 0.45))))
+		ShowKeys()
 		detail.airMost = math.max(0, math.min(14, math.floor((height - 516) / 5)))
 		FitDetail()
 		list:Resize(listWidth, height - STRIP - 8)
@@ -983,7 +1007,9 @@ local function Build(page)
 	rule:SetPoint("TOPLEFT", list, "TOPRIGHT", ns.GAP / 2, 0)
 	rule:SetPoint("BOTTOM", page, "BOTTOM", 0, STRIP)
 	detail.pick = Skin.Text(page, "GameTooltipText", "muted")
-	detail.pick:SetPoint("TOPLEFT", list, "TOPRIGHT", ns.GAP, -60)
+	detail.pick:SetPoint("LEFT", list, "RIGHT", ns.GAP, 0)
+	detail.pick:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+	detail.pick:SetJustifyH("CENTER")
 	detail.pick:SetText(L.PICK)
 	local frame = CreateFrame("Frame", nil, page)
 	frame:SetPoint("TOPLEFT", list, "TOPRIGHT", ns.GAP, 0)
@@ -1070,7 +1096,16 @@ local function Build(page)
 	end)
 	detail.qtyBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	detail.qtyBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-	detail.qtyBox:SetScript("OnEditFocusLost", function() UpdateSale() end)
+	detail.qtyBox:HookScript("OnEditFocusLost", function() UpdateSale() end)
+	-- (a controller: the cross steps the number, as on the Buy page)
+	detail.qtyBox:EnableMouse(true)
+	detail.qtyBox.padTip = true
+	detail.qtyBox.padAdjust = function(_, delta)
+		if not selected then return end
+		detail.qty = Quantity() + (delta > 0 and 1 or -1)
+		UpdateSale()
+	end
+	Skin.Tooltip(detail.qtyBox, function() return U.UsingPad() and { L.HOW_MANY, L.HOW_MANY_PAD } or nil end, "ANCHOR_TOP")
 	detail.max = Skin.Button(frame, L.SELL_MAX:format(1), function()
 		if selected then
 			detail.qty = Most(selected)
@@ -1105,7 +1140,9 @@ local function Build(page)
 	detail.netLabel = Skin.Text(card, "GameTooltipText", "soft")
 	detail.netLabel:SetPoint("TOPLEFT", totalLabel, "BOTTOMLEFT", 0, -8)
 	detail.net = Skin.Text(card, "GameTooltipText", "good")
-	detail.net:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -(10 + 14 + 8))
+	-- (level with its label, whatever the size of the words)
+	detail.net:SetPoint("TOPLEFT", detail.netLabel, "TOPRIGHT", 8, 0)
+	detail.net:SetPoint("RIGHT", card, "RIGHT", -12, 0)
 	detail.net:SetJustifyH("RIGHT")
 	local depositLabel = Skin.Text(card, "GameTooltipTextSmall", "soft")
 	depositLabel:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 12, 8)
@@ -1123,7 +1160,6 @@ local function Build(page)
 	detail.skip:SetHeight(44)
 	detail.skip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
 	ns.KeyLabel(detail.skip, L.KEY_SHIFT_SPACE)
-	detail.skip:SetWidth(U.Measure(detail.skip.caption, "GetStringWidth", 60) + U.Measure(detail.skip.keyLabel, "GetStringWidth", 60) + 44)
 	detail.post = Skin.Button(frame, L.SELL_POST, function() Post() end, "main")
 	detail.post:SetHeight(44)
 	detail.post:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
@@ -1134,6 +1170,8 @@ end
 local function Shown()
 	list.offset = 0
 	entries = Read()
+	-- (the bags may have changed meanwhile: the item chosen found again, or let go)
+	if selected and not Relink() then Select(nil) end
 	Draw()
 	if selected then
 		Ask(selected)
@@ -1178,12 +1216,10 @@ local function LeftOutWhy(bag, slot)
 	local id = type(info) == "table" and Clean(info.itemID)
 	if not id then return nil end
 	if Clean(info.isBound) then return _G.ERR_AUCTION_BOUND_ITEM or L.SELL_LEFT_OTHER end
-	local api = type(WandererOutfits) == "table" and WandererOutfits.Pieces
-	local ok, pieces = false, nil
-	if type(api) == "function" then ok, pieces = pcall(api) end
-	if ok and type(pieces) == "table" and pieces[id] then return L.SELL_LEFT_OUTFIT end
+	local pieces = Pieces()
+	if pieces and pieces[id] then return L.SELL_LEFT_OUTFIT end
 	if NotForAuction(id) then return L.SELL_LEFT_KEPT end
-	if ActiveQuestNeed(id) ~= nil then return L.SELL_LEFT_QUEST end
+	if W.QuestNeed(id) ~= nil then return L.SELL_LEFT_QUEST end
 	return L.SELL_LEFT_OTHER
 end
 ns.SellLeftOutWhy = LeftOutWhy -- (tests)
@@ -1194,7 +1230,9 @@ function ns.SellLocation(location)
 	if not (location and location.GetBagAndSlot) then return end
 	local bag, slot = location:GetBagAndSlot()
 	if not (bag and slot) then return end
-	ns.Open("sell")
+	-- (nothing to sell to away from it; the game's own window in use: ours takes its place, never both)
+	if not ns.AtAuction() then return end
+	if ns.IsShown() then ns.Open("sell") else ns.UseWanderer("sell") end
 	for _, entry in ipairs(entries) do
 		for _, place in ipairs(entry.slots or {}) do
 			if place[1] == bag and place[2] == slot then return Select(entry) end
