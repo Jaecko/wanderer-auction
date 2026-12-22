@@ -11,5 +11,8 @@ An extension of [Wanderer](https://github.com/Jaecko/wanderer): it needs Wandere
 - The game's categories in a tree, your last searches, usual prices in green or red; every purchase and bid confirmed.
 - A shopping list you can open anywhere (Wanderer's menu, a key or /wauction), filled from your bags, quests and profession windows (with what a recipe costs), bought at merchants with +N or on arrival if you wish.
 - What you set aside in [Wanderer Bags](https://github.com/Jaecko/wanderer-bags) comes first; what you keep is never offered.
+- Where the money is today: what you can sell, make or buy to sell again, and what your runs bring, each with its gain and its risk.
+
+Merchants' goods from [Efficient Games](https://efficient.games) (CC BY 4.0): see CREDITS.md.
 
 Download: [CurseForge](https://www.curseforge.com/wow/addons/wanderer-auction). More on [wanderer-addon.com](https://wanderer-addon.com).

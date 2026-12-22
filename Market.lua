@@ -75,6 +75,11 @@ function ns.MarketItem(id)
 		listed = Count("listed"), auctions = Count("auctions"), average = Count("average"),
 		change = type(item.change) == "number" and math.floor(item.change + 0.5) or nil }, age
 end
+-- Each item it has figures of (their ids).
+function ns.EachMarketItem(fn)
+	local data = Data()
+	for id in pairs(data and data.items or {}) do fn(id) end
+end
 function ns.MarketMoment(id, hour)
 	local data = Data()
 	local item = data and tonumber(id) and data.items[tonumber(id)]

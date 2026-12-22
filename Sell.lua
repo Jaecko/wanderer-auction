@@ -74,10 +74,28 @@ local function OutfitPieces()
 	return Pieces()
 end
 
+-- Whether you would part with it here: not kept, not of an outfit, nor what a quest still asks, unless you set it aside for the
+-- auction house yourself (that choice wins). And the quest's need.
+local function May(id, pieces)
+	local quest = W.QuestNeed(id)
+	return not NotForAuction(id) and not (pieces and pieces[id]) and (not quest or Mark("IsForAuction", id)) and true or false, quest
+end
+function ns.MaySell(id) return (May(id, OutfitPieces())) end
+
 -- Your bags ---------------------------------------------------------------------------------------------------
 
--- Everything your bags can sell here (not what a quest still asks, filled but not handed in too (W.QuestNeed), unless you set it aside for the auction house
--- yourself: that choice wins, and the detail says so): a commodity once (all its stacks), identical items
+-- What your bags hold that you may sell here, wherever you are (Gold.lua): fn(id, link, count, whether it stacks).
+function ns.EachForSale(fn)
+	local pieces = OutfitPieces()
+	U.EachBagItem(function(_, _, info)
+		local id = Clean(info.itemID)
+		if id and not Clean(info.isBound) and May(id, pieces) then
+			fn(id, Clean(info.hyperlink), Clean(info.stackCount) or 1, U.ItemMaxStack(id) > 1)
+		end
+	end)
+end
+
+-- Everything your bags can sell here (what you would part with: May): a commodity once (all its stacks), identical items
 -- once (the same link), set aside for the auction house first; a title before each part.
 local function Read()
 	local found, commodities, items = {}, {}, {}
@@ -85,9 +103,9 @@ local function Read()
 	U.EachBagItem(function(bag, slot, info)
 		local id = Clean(info.itemID)
 		local location = ItemLocation and ItemLocation:CreateFromBagAndSlot(bag, slot)
-		local quest = id and W.QuestNeed(id)
-		if location and id and not Clean(info.isBound) and not NotForAuction(id) and not (pieces and pieces[id])
-			and (not quest or Mark("IsForAuction", id)) and Clean(Safe(AH.IsSellItemValid, location, false)) then
+		local may, quest
+		if id then may, quest = May(id, pieces) end
+		if location and may and not Clean(info.isBound) and Clean(Safe(AH.IsSellItemValid, location, false)) then
 			local commodity = Clean(Safe(AH.GetItemCommodityStatus, location)) == COMMODITY
 			local count = Clean(info.stackCount) or 1
 			local link = Clean(info.hyperlink)

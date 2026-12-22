@@ -38,6 +38,17 @@ local function Have(id)
 	return { here = here, bags = bags, bank = here - bags, others = others, total = total }
 end
 
+-- How likely one sells (percent), as Wanderer Market's figures say, else your own sales of it (five tries at least: true then);
+-- nil when nothing tells. And those figures.
+function ns.SaleChance(link)
+	local market = ns.MarketItem(U.ItemID(link) or tonumber(link))
+	if market and market.chance then return market.chance, nil, market end
+	local item = ns.History(link)
+	local tried = item and (item.sold or 0) + (item.back or 0) or 0
+	if tried >= 5 then return math.floor(item.sold / tried * 100 + 0.5), true, market end
+	return nil, nil, market
+end
+
 -- The plan for what you hold here (have): { when ("now", "wait", "any", "merchant", "unknown", "none"), hour, each,
 -- lot, lots, rest, hours (of the sale), depositLot (nil: unknown), chance (and yours: your own sales said it), gain,
 -- floor, merchantNow, price, age, sold }.
@@ -52,13 +63,7 @@ function ns.SalePlan(link, have)
 	-- (the merchant's price and the deposit covered, net of the house's cut: Prices.lua's floor)
 	plan.floor = ns.Whole(ns.Floor(vendor + each), true)
 	plan.merchantNow = vendor * plan.have
-	local market = ns.MarketItem(id)
-	plan.chance = market and market.chance or nil
-	if not plan.chance then
-		local item = ns.History(link)
-		local tried = item and (item.sold or 0) + (item.back or 0) or 0
-		if tried >= 5 then plan.chance, plan.yours = math.floor(item.sold / tried * 100 + 0.5), true end
-	end
+	plan.chance, plan.yours = ns.SaleChance(link)
 	if plan.have <= 0 then plan.when = "none" return plan end
 	if not price then plan.when = "unknown" return plan end
 	local hour = tonumber(date("%H")) or 0
@@ -270,10 +275,9 @@ function Fill(self)
 end
 
 -- The item in your bags, chosen on the Sell page (the auction house open).
-local function Prepare()
+function ns.PrepareSale(link)
 	-- (away from it: said, never a dead click)
 	if not ns.AtAuction() then return W.Print(L.PLAN_PREPARE_AWAY) end
-	local link = window and window.link
 	local id = link and (U.ItemID(link) or tonumber(link))
 	if not (id and ItemLocation) then return end
 	-- (this very item first, its suffix with it; else one of the same kind)
@@ -346,7 +350,7 @@ local function Build(self)
 		local plan = card.plan
 		if plan and plan.hour and window.link then ns.RemindSale(window.link, plan.hour) end
 	end, "main")
-	card.prepare = Skin.Button(card, L.PLAN_PREPARE, Prepare)
+	card.prepare = Skin.Button(card, L.PLAN_PREPARE, function() ns.PrepareSale(window.link) end)
 	Skin.Tooltip(card.prepare, function() return ns.AtAuction() and L.PLAN_PREPARE_DESC or L.PLAN_PREPARE_AWAY end, "ANCHOR_TOP")
 	card.merchantLine = Words(card, "GameTooltipTextSmall", "muted")
 	sheet.plan = card

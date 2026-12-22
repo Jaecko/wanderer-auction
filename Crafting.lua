@@ -74,23 +74,39 @@ end
 -- seen): the reagents bought, the crafted item sold (once the cut taken), the difference. Nil when one of these
 -- prices is not known: nothing is made up.
 local function Remembered(id) return ns.Market(id) or ns.Price(id) end
+-- What these reagents ({ id, need }) cost: each at the auction house, or at a merchant who always has it when he asks less. Nil
+-- when one has no price (within: no price of less than that many seconds).
+function ns.ReagentsCost(reagents, within)
+	local cost = 0
+	for _, reagent in ipairs(reagents) do
+		local goods = ns.GOODS and ns.GOODS[reagent.id]
+		local merchant = ns.MerchantPrice and ns.MerchantPrice(reagent.id) or goods and not goods.few and goods[1] or nil
+		local price = Remembered(reagent.id)
+		if price and within and (select(2, ns.FreshPrice(reagent.id)) or math.huge) > within then price = nil end
+		if merchant then price = math.min(price or merchant, merchant) end
+		if not price then return nil end
+		cost = cost + price * reagent.need
+	end
+	return cost
+end
 function ns.RecipeWorth(schematic)
 	local slots = type(schematic) == "table" and schematic.reagentSlotSchematics
 	local made = type(schematic) == "table" and Clean(schematic.outputItemID)
-	local value = made and Remembered(made)
+	-- (as the page of where the money is counts it: never above what it usually fetches)
+	local value = made and (ns.Gold and ns.Gold.Fair(made) or Remembered(made))
 	if not (value and type(slots) == "table") then return nil end
 	local basic = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
-	local cost = 0
+	local reagents = {}
 	for _, slot in ipairs(slots) do
 		local reagent = type(slot.reagents) == "table" and slot.reagents[1]
 		local item = reagent and Clean(reagent.itemID)
 		local need = Clean(slot.quantityRequired) or 0
 		if item and need > 0 and (basic == nil or slot.reagentType == nil or slot.reagentType == basic) then
-			local price = Remembered(item)
-			if not price then return nil end
-			cost = cost + price * need
+			reagents[#reagents + 1] = { id = item, need = need }
 		end
 	end
+	local cost = ns.ReagentsCost(reagents)
+	if not cost then return nil end
 	local sold = ns.Net(value) * math.max(1, Clean(schematic.quantityMin) or 1)
 	return { cost = cost, sold = sold, profit = sold - cost }
 end

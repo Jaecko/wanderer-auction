@@ -94,10 +94,17 @@ local function GearKind(item)
 end
 
 -- One auction read: kept when it is gear sold at once, by itself, not yours (the cheapest of each piece).
-local function Take(index)
+-- first: read for the first time (what the page of where the money is needs noted then, once each: Gold.lua).
+local function Take(index, first)
 	local _, _, count, _, _, _, _, _, _, buyout, _, _, _, owner, _, _, itemID, hasAll = Safe(AH.GetReplicateItemInfo, index)
 	count, buyout, itemID, owner = Clean(count), Clean(buyout), Clean(itemID), Clean(owner)
-	if not (itemID and buyout and buyout > 0 and count == 1) then return end
+	if not (itemID and buyout and buyout > 0 and count and count > 0) then return end
+	if first and scan.wanted and scan.wanted[itemID] and not (owner and owner == Me()) then
+		local offers = scan.offers[itemID] or {}
+		scan.offers[itemID] = offers
+		offers[#offers + 1] = { math.floor(buyout / count + 0.5), count }
+	end
+	if count ~= 1 then return end
 	if not GearKind(itemID) then return end
 	if owner and owner == Me() then return end
 	if not Clean(hasAll) then
@@ -175,7 +182,19 @@ function ns.GearLastLook()
 	return list, at
 end
 
+-- The prices of a whole read kept: the cheapest of each, and the market's value of the day.
+local function KeepPrices()
+	for id, offers in pairs(scan.offers or {}) do
+		table.sort(offers, function(a, b) return a[1] < b[1] end)
+		ns.Remember(id, offers[1][1])
+		ns.RememberMarket(id, ns.MarketValue(offers))
+	end
+	scan.offers, scan.wanted = nil, nil
+	if ns.Gold then ns.Gold.Again() end
+end
+
 local function Finish(partial)
+	KeepPrices()
 	-- (the items the game did not know yet: read again once loaded, the others left out)
 	local late = scan.pending
 	scan.pending = {}
@@ -211,7 +230,7 @@ end
 local function ReadFrom(start)
 	if scan.state ~= "reading" then return end
 	local last = math.min(start + BATCH, scan.total) - 1
-	for index = start, last do Take(index) end
+	for index = start, last do Take(index, true) end
 	scan.read = last + 1
 	if Draw then Draw() end
 	if scan.read >= scan.total then
@@ -242,6 +261,7 @@ local function Answered()
 	if scan.state ~= "asking" and (scan.at or scan.state == "done") then return end
 	scan.total = Clean(Safe(AH.GetNumReplicateItems)) or 0
 	scan.state, scan.read, scan.byLink, scan.pending = "reading", 0, {}, {}
+	scan.wanted, scan.offers = ns.Gold and ns.Gold.Wanted(), {}
 	ReadFrom(0)
 end
 

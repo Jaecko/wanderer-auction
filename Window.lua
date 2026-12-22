@@ -229,6 +229,9 @@ local function Build(self)
 	money:SetPoint("RIGHT", game, "LEFT", -18, -7)
 	-- ("You have", small, over it, as in the mailbox's window)
 	Skin.Caps(self, L.HEAD_YOU_HAVE):SetPoint("BOTTOMRIGHT", money, "TOPRIGHT", 0, 3)
+	-- (where the money is today: its own window, open anywhere)
+	self.gold = Skin.SmallButton(self, L.GOLD_BUTTON, function() ns.ToggleGold() end, L.GOLD_BUTTON_DESC)
+	self.gold:SetPoint("RIGHT", money, "LEFT", -34, 6)
 	-- The tabs, in a row, the one shown underlined.
 	local rule = Skin.Rule(self)
 	-- (under the title, whatever the size of the words: 35 under it as it stands at the usual size)
@@ -508,7 +511,7 @@ ns.Listen("PLAYER_REGEN_ENABLED", function() ns.Keys(true) end)
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- An older Wanderer: said once, nothing taken.
-	if (W.API or 1) < 39 then return W.Print(L.NEEDS_WANDERER) end -- (39: the gear sources)
+	if (W.API or 1) < 40 then return W.Print(L.NEEDS_WANDERER) end -- (40: the cards of things to do, the nearest merchant)
 	MakeSwap()
 	-- A character let go in Wanderer (its characters window): its shopping list, buying and sales book let go here too.
 	W.OnCharacterForgotten(function(key)
@@ -546,6 +549,7 @@ function ns.Init()
 				if ns.IsShown() or atAuction then ns.Close() end
 				local sheet = ns.ItemSheetWindow and ns.ItemSheetWindow()
 				if sheet then sheet:Hide() end
+				if ns.CloseGold then ns.CloseGold() end
 			end
 			ns.ListFollowsSwitch()
 			-- (an open merchant's links and the profession's button follow at once)
@@ -566,6 +570,9 @@ function ns.Init()
 			-- Over items, anywhere: the auction price in the tooltips.
 			o.Header(L.SECTION_OVER_ITEMS)
 			o.Under(o.Checkbox("auction", "tooltip", L.TOOLTIP, L.TOOLTIP_DESC), enabled, on)
+
+			-- Where the money is today: its window (also /wauction gold, a key of yours).
+			o.Under(o.Button(L.GOLD_TITLE, L.GOLD_OPEN, L.GOLD_BUTTON_DESC, function() ns.OpenGold() end), enabled, on)
 
 			-- The shopping list: its window, and what is done for it at merchants and bankers (this character).
 			o.Header(L.SHOPPING)
@@ -603,6 +610,7 @@ function ns.Init()
 		if word and word:lower() == "debug" and ns.DebugCommand then return ns.DebugCommand(rest) end
 		if word and word:lower() == "gear" and ns.GearReport then return ns.GearReport() end
 		if word and (word:lower() == "bilan" or word:lower() == "sales") then return ns.LedgerReport() end
+		if word and (word:lower() == "or" or word:lower() == "gold") then return ns.ToggleGold() end
 		-- ("/wauction fiche <item's link>": the item's sheet; Shift+click an item to write its link)
 		if word and (word:lower() == "fiche" or word:lower() == "sheet") then
 			-- (its colour as a number or a name, "|cnIQ2:": both are written by the game; an item's number: a whole one)

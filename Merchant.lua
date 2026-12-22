@@ -23,9 +23,9 @@ local Cost = U.MerchantCost
 
 local CLASS_REAGENT, CLASS_TRADE_GOODS = 5, 7
 
--- (crafting reagents and trade goods only, and what your list wants: not a merchant's whole stock)
+-- (crafting reagents and trade goods, what sells again at the auction house (MerchantGoods.lua) and what your list wants: not a merchant's whole stock)
 local function Learnable(id)
-	if ns.Shopping()[id] then return true end
+	if ns.Shopping()[id] or ns.GOODS and ns.GOODS[id] then return true end
 	local reagents = W.Reagents()
 	if type(reagents) == "table" and reagents[id] then return true end
 	local class = select(6, U.ItemInstant(id))
