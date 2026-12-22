@@ -131,25 +131,49 @@ local function Save()
 	end
 	ns.Mine().gearScan = { at = scan.at, partial = scan.partial, list = list }
 end
-local function Restore()
-	if scan.at or scan.state then return end
+-- (what was kept: its pieces by link, and its record; nil when there is none, or a day old)
+local function Kept()
 	local kept = ns.Mine().gearScan
-	if type(kept) ~= "table" or type(kept.list) ~= "table" or not tonumber(kept.at) then return end
+	if type(kept) ~= "table" or type(kept.list) ~= "table" or not tonumber(kept.at) then return nil end
 	if time() - kept.at > KEPT_FOR then
 		ns.Mine().gearScan = nil
-		return
+		return nil
 	end
-	scan.byLink = {}
+	local byLink = {}
 	for _, line in ipairs(kept.list) do
 		local link, id, buyout, offers = tostring(line):match("^(.-)	(%d+)	(%d+)	(%d+)$")
 		if link then
-			scan.byLink[link] = { link = link, id = tonumber(id), buyout = tonumber(buyout), offers = tonumber(offers), better = true }
+			byLink[link] = { link = link, id = tonumber(id), buyout = tonumber(buyout), offers = tonumber(offers), better = true }
 		end
 	end
+	return byLink, kept
+end
+
+local function Restore()
+	if scan.at or scan.state then return end
+	local byLink, kept = Kept()
+	if not byLink then return end
+	scan.byLink = byLink
 	scan.at, scan.partial, scan.state = kept.at, kept.partial, "weighing"
 	scan.weighingSince, scan.weighStart = GetTime(), nil
 end
 ns.GearRestore = Restore -- (tests)
+
+-- The pieces of the last look worth weighing (the page never opened since: those kept), and when it was; nil when there is
+-- none of less than a day.
+function ns.GearLastLook()
+	local byLink, at = scan.byLink, scan.at
+	-- (a new look under way: the last one stands until it is done)
+	if not at or time() - at > KEPT_FOR or (scan.state and scan.state ~= "done" and scan.state ~= "weighing") then
+		local kept
+		byLink, kept = Kept()
+		at = kept and kept.at
+	end
+	if not at then return nil end
+	local list = {}
+	for _, piece in pairs(byLink) do if piece.better then list[#list + 1] = piece end end
+	return list, at
+end
 
 local function Finish(partial)
 	-- (the items the game did not know yet: read again once loaded, the others left out)
@@ -285,7 +309,10 @@ function Judge()
 	end
 	if scan.state == "weighing" then
 		scan.weighStart = math.max(scan.weighStart or 0, unknowns)
-		if unknowns == 0 or GetTime() - (scan.weighingSince or 0) >= WEIGH_WAIT then scan.state = "done" end
+		if unknowns == 0 or GetTime() - (scan.weighingSince or 0) >= WEIGH_WAIT then
+			scan.state = "done"
+			W.GearSourceChanged("auction")
+		end
 	end
 	if scan.at then Save() end
 	-- What your bags already hold, worth as much (never suggested to buy what you own better).

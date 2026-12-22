@@ -508,7 +508,7 @@ ns.Listen("PLAYER_REGEN_ENABLED", function() ns.Keys(true) end)
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- An older Wanderer: said once, nothing taken.
-	if (W.API or 1) < 38 then return W.Print(L.NEEDS_WANDERER) end -- (38: the shared words, numbers and dates)
+	if (W.API or 1) < 39 then return W.Print(L.NEEDS_WANDERER) end -- (39: the gear sources)
 	MakeSwap()
 	-- A character let go in Wanderer (its characters window): its shopping list, buying and sales book let go here too.
 	W.OnCharacterForgotten(function(key)
@@ -521,6 +521,7 @@ function ns.Init()
 	W.AddBuyRule(function(id) return ns.On() and ns.AutoBuy() and ns.Shopping()[id] ~= nil end)
 	-- What Auction made junk, uncommon or better: never sold at a merchant without your click.
 	W.AddJunkRule(ns.JunkRule)
+	ns.InitGearOffers()
 	-- (Wanderer's verdict on items: what this auction house made junk is worth more at a merchant)
 	W.ItemVerdict(function(item)
 		if not ns.On() then return end
