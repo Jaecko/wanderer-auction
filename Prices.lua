@@ -684,7 +684,7 @@ function ns.InitTooltip()
 					for _, line in ipairs(advice) do Add(line[1], line[2] or "text", true) end
 					-- (the whole house, Wanderer Market's: what is listed, its prices, its day; the sheet's words)
 					local m = ns.MarketItem and ns.MarketItem(id)
-					if m and (m.listed or m.low) then
+					if m and m.wholeHouse and (m.listed or m.low) then
 						local function Line(...)
 							local parts = {}
 							for index = 1, select("#", ...) do local part = select(index, ...) if part then parts[#parts + 1] = part end end

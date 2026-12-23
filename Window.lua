@@ -155,6 +155,16 @@ function ns.ShowPage(name)
 	if pages[name].onShow then pages[name].onShow() end
 end
 
+-- The switches each window's cog shows; the market's own, for its button. (The market's are left out without its figures.)
+local MARKET_SETTINGS = { "ext:auction#AUCTION_MARKET", "AUCTION_MARKET", "AUCTION_MARKETHOURS", "AUCTION_MARKETHOUSE" }
+function ns.WindowSettings() return { "ext:auction", "AUCTION_TOOLTIP", "AUCTION_MARKET", "AUCTION_MARKETHOURS", "AUCTION_MARKETHOUSE" } end
+
+-- One of them changed: what is open is drawn again.
+function ns.MarketChanged()
+	if window and window:IsShown() and pages[current] and pages[current].onShow then pages[current].onShow() end
+	if ns.RedrawItemSheet then ns.RedrawItemSheet() end
+end
+
 -- The game's window ----------------------------------------------------------------------------------
 
 -- Out of sight while Wanderer's is used (still open: the auction house with it), back in its place
@@ -234,6 +244,11 @@ local function Build(self)
 	-- (where the money is today: its own window, open anywhere)
 	self.gold = Skin.SmallButton(self, L.GOLD_BUTTON, function() ns.ToggleGold() end, L.GOLD_BUTTON_DESC)
 	self.gold:SetPoint("RIGHT", money, "LEFT", -34, 6)
+	-- (the market's prices and advice, what to show of them: only while its figures are there, Market.lua)
+	self.market = Skin.SmallButton(self, L.MARKET_BUTTON, function() W.QuickSettings(self.market, MARKET_SETTINGS, L.MARKET_BUTTON) end, L.MARKET_OPTION_DESC)
+	self.market:SetPoint("RIGHT", self.gold, "LEFT", -10, 0)
+	self.market:SetShown(ns.MarketThere and ns.MarketThere() or false)
+	self:HookScript("OnShow", function() self.market:SetShown(ns.MarketThere and ns.MarketThere() or false) end)
 	-- The tabs, in a row, the one shown underlined.
 	local rule = Skin.Rule(self)
 	-- (under the title, whatever the size of the words: 35 under it as it stands at the usual size)
@@ -289,7 +304,7 @@ function Create()
 	-- No sound of its own: it opens and closes with the auction house, whose own window (kept shown, aside)
 	-- already plays the game's auction sounds; its cross plays none either.
 	window = Skin.Window({ name = "WandererAuctionWindow", title = L.AUCTION_HOUSE, titleFont = "GameFontNormalLarge",
-		settings = "ext:auction", point = { "TOPLEFT", UIParent, "TOPLEFT", 24, -110 }, save = "auctionPos", key = "auction", sounds = false,
+		settings = ns.WindowSettings(), point = { "TOPLEFT", UIParent, "TOPLEFT", 24, -110 }, save = "auctionPos", key = "auction", sounds = false,
 		-- (the least grows with the words: 0 at the usual size, 10 at the greatest the player may choose)
 		width = ns.WIDTH, height = ns.HEIGHT, minWidth = MIN_WIDTH + (ns.ChipRowHeight() - 38) * 5, minHeight = MIN_HEIGHT + (ns.ChipRowHeight() - 38) * 4,
 		maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
@@ -513,7 +528,7 @@ ns.Listen("PLAYER_REGEN_ENABLED", function() ns.Keys(true) end)
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- An older Wanderer: said once, nothing taken.
-	if (W.API or 1) < 44 then return W.Print(L.NEEDS_WANDERER) end -- (43: the shared words, durations, letters)
+	if (W.API or 1) < 45 then return W.Print(L.NEEDS_WANDERER) end -- (45: the windows' own settings from their cog)
 	MakeSwap()
 	-- A character let go in Wanderer (its characters window): its shopping list, buying and sales book let go here too.
 	W.OnCharacterForgotten(function(key)
@@ -540,9 +555,10 @@ function ns.Init()
 		slash = "/wauction",
 		title = L.ADDON,
 		news = L.NEWS_LINES,
+		newSettings = { "AUCTION_MARKET" }, -- (what the version published before did not have)
 		-- (autoBuy, buyCap: each character's now, kept with its list; read once as its start)
 		defaults = { enabled = true, replace = true, duration = "2", tooltip = true,
-			autoBuy = false, buyCap = 5, toMerchant = true },
+			autoBuy = false, buyCap = 5, toMerchant = true, market = true, marketHours = true, marketHouse = true },
 		-- Wanderer's menu: the shopping list, anywhere.
 		launcher = { label = L.SHOPPING, open = function() ns.ToggleList() end },
 		refresh = function()
@@ -573,6 +589,16 @@ function ns.Init()
 			o.Header(L.SECTION_OVER_ITEMS)
 			o.Under(o.Checkbox("auction", "tooltip", L.TOOLTIP, L.TOOLTIP_DESC), enabled, on)
 
+			-- The market of the hour, with its figures only: nothing of it for those without them.
+			local function NoMarket() return not (ns.MarketThere and ns.MarketThere()) end
+			o.Header(L.SECTION_MARKET).hidden = NoMarket
+			local market = o.Under(o.Checkbox("auction", "market", L.MARKET_OPTION, L.MARKET_OPTION_DESC, ns.MarketChanged), enabled, on)
+			market.hidden = NoMarket
+			local marketOn = o.IsOn("auction", "market")
+			o.Under(o.Checkbox("auction", "marketHours", L.MARKET_HOURS, L.MARKET_HOURS_DESC, ns.MarketChanged), market, marketOn).hidden = NoMarket
+			o.Under(o.Checkbox("auction", "marketHouse", L.MARKET_HOUSE, L.MARKET_HOUSE_DESC, ns.MarketChanged), market, marketOn).hidden = NoMarket
+
+			o.Header(L.GOLD_TITLE)
 			-- Where the money is today: its window (also /wauction gold, a key of yours).
 			o.Under(o.Button(L.GOLD_TITLE, L.OPEN, L.GOLD_BUTTON_DESC, function() ns.OpenGold() end), enabled, on)
 

@@ -18,8 +18,15 @@ local WAIT_GAIN = 8 -- percent: less is not worth waiting for
 local WAIT_MOST = 14 -- hours
 local TREND_LEAST = 15 -- percent in a week: less is no trend
 
+-- One of its options (all on by default): "market" the whole, "marketHours" when to sell, "marketHouse" the whole house's
+-- figures over items.
+local function Wants(key)
+	local settings = ns.Settings and ns.Settings()
+	return not settings or settings[key] ~= false
+end
+
 -- The companion's figures when they can be trusted, with their age (seconds); else nil.
-local function Data()
+local function There()
 	local data = rawget(_G, "WandererMarketData")
 	if type(data) ~= "table" or data.version ~= VERSION or type(data.items) ~= "table" then return nil end
 	local at = tonumber(data.at)
@@ -28,6 +35,13 @@ local function Data()
 	if data.faction ~= Clean(Safe(UnitFactionGroup, "player")) then return nil end
 	return data, age
 end
+-- (used only while its option is on)
+local function Data()
+	if not Wants("market") then return nil end
+	return There()
+end
+-- Its figures are there to be used, whatever the options say: what offers them is shown only then.
+function ns.MarketThere() return There() ~= nil end
 -- The companion's market price of an item this hour (copper), how long ago it was read (seconds) and how many sell in a
 -- day (or nil): the auction house's prices without going there. Nil without the companion, or for another faction.
 function ns.MarketPrice(id)
@@ -36,7 +50,6 @@ function ns.MarketPrice(id)
 	if type(item) ~= "table" or type(item.price) ~= "number" or item.price <= 0 then return nil end
 	return math.floor(item.price), math.max(0, age), type(item.sold) == "number" and item.sold > 0 and math.floor(item.sold) or nil
 end
--- (asked once, as the Sell page is made: no line of its own for those without the companion)
 function ns.HasMarket() return Data() ~= nil end
 
 -- The hours as the companion found them: p (24 numbers, percent around the day's price, from midnight), from and to
@@ -51,7 +64,7 @@ end
 
 -- When to sell: "now", "wait" (with the gain against now), "any", or nil (its hours unknown).
 local function Moment(item, hour)
-	local hours = Hours(item)
+	local hours = Wants("marketHours") and Hours(item)
 	if not hours then return nil end
 	local ahead = (hours.from - hour) % 24
 	local long = (hours.to - hours.from) % 24
@@ -71,7 +84,7 @@ function ns.MarketItem(id)
 	local function Count(key) return type(item[key]) == "number" and item[key] > 0 and math.floor(item[key]) or nil end
 	-- (the whole house: lowest and median prices, quantity and auctions listed, the change in a day, the average sale)
 	return { chance = chance, trend = age <= TREND_FOR and type(item.trend) == "number" and item.trend or nil,
-		price = Count("price"), sold = Count("sold"), hours = Hours(item), low = Count("low"), median = Count("median"),
+		price = Count("price"), sold = Count("sold"), hours = Wants("marketHours") and Hours(item) or nil, wholeHouse = Wants("marketHouse"), low = Count("low"), median = Count("median"),
 		listed = Count("listed"), auctions = Count("auctions"), average = Count("average"),
 		change = type(item.change) == "number" and math.floor(item.change + 0.5) or nil }, age
 end

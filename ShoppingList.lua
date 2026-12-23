@@ -216,7 +216,7 @@ local function Layout(self, width, height)
 end
 
 local function Create()
-	window = Skin.Window({ name = "WandererAuctionShoppingList", title = L.SHOPPING, settings = "ext:auction",
+	window = Skin.Window({ name = "WandererAuctionShoppingList", title = L.SHOPPING, settings = "ext:auction#AUCTION_AUTOBUY",
 		point = { "CENTER", UIParent, "CENTER", 260, 60 }, save = "auctionShoppingPos",
 		-- (the least grows with the words: 0 at the usual size)
 		key = "shoppingList", width = WIDTH, height = HEIGHT, maxWidth = 900, maxHeight = 1000,

@@ -1092,7 +1092,7 @@ local function Build(page)
 	-- How many, how long.
 	local qtyCaps = Skin.Caps(frame, L.SELL_QUANTITY)
 	-- (the market through the day, only with its companion: Market.lua)
-	if ns.HasMarket and ns.HasMarket() then
+	if ns.MarketThere and ns.MarketThere() then
 		detail.market = Skin.Text(frame, "GameTooltipTextSmall", "soft")
 		detail.market:SetPoint("TOPLEFT", detail.verdict, "BOTTOMLEFT", 0, -6)
 		detail.market:SetPoint("RIGHT", frame, "RIGHT", 0, 0)

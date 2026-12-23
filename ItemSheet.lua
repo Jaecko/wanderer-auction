@@ -227,7 +227,7 @@ function Fill(self)
 	sheet.list.empty:SetShown(#sheet.log == 0)
 	DrawLog()
 	-- The day (Wanderer Market): hidden without its figures.
-	sheet.day:SetShown(ns.HasMarket())
+	sheet.day:SetShown(ns.HasMarket() and (ns.Settings() or {}).marketHours ~= false)
 	local hours = market and market.hours
 	DrawHours(hours)
 	sheet.best:SetText(hours and L.SHEET_BEST:format(hours.from, hours.to, hours.gain, hours.good, hours.days) or "")
@@ -519,7 +519,7 @@ local function Layout(self, width, height)
 end
 
 local function Create()
-	window = Skin.Window({ name = "WandererAuctionItemSheet", title = L.SHEET_TITLE, settings = "ext:auction",
+	window = Skin.Window({ name = "WandererAuctionItemSheet", title = L.SHEET_TITLE, settings = ns.WindowSettings(),
 		point = { "CENTER", UIParent, "CENTER", 0, 20 }, save = "auctionItemSheetPos", key = "auctionItemSheet",
 		width = 1100, height = 720, minWidth = 900, minHeight = 620, maxWidth = 1600, maxHeight = 1100,
 		Build = Build, Layout = Layout })
@@ -539,6 +539,8 @@ function ns.ShowItemSheet(link)
 	Skin.Front(window)
 end
 function ns.ItemSheetWindow() return window end
+-- (an option of the market changed)
+function ns.RedrawItemSheet() if window and window:IsShown() then Fill(window) end end
 
 -- The reminder --------------------------------------------------------------------------------------------------------
 -- At the hour advised (its next coming: later today, else tomorrow), a notice; a click opens the sheet. Kept in the

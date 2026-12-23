@@ -141,7 +141,7 @@ function ns.OpenGold()
 		page = Skin.OffersWindow({ kinds = Gold.KINDS, titles = TITLES, about = ABOUT, loading = L.GOLD_LOADING, read = Read,
 			cards = { words = Words, more = L.GOLD_MORE }, choose = function(kind) ns.Mine().gold = kind end,
 			onShow = function() Gold.Watch(true) end, onHide = function() Gold.Watch(false) end,
-			window = { name = "WandererAuctionGold", title = L.GOLD_TITLE, settings = "ext:auction", help = L.GOLD_HELP, helpPad = L.GOLD_HELP_PAD,
+			window = { name = "WandererAuctionGold", title = L.GOLD_TITLE, settings = ns.WindowSettings(), help = L.GOLD_HELP, helpPad = L.GOLD_HELP_PAD,
 				save = "auctionGoldPos", key = "auctionGold" } })
 		Gold.OnChanged(function() page:Draw() end)
 	end
