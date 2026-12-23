@@ -226,7 +226,8 @@ function Fill(self)
 	sheet.list.empty:SetText(L.SHEET_NO_LOG)
 	sheet.list.empty:SetShown(#sheet.log == 0)
 	DrawLog()
-	-- The day.
+	-- The day (Wanderer Market): hidden without its figures.
+	sheet.day:SetShown(ns.HasMarket())
 	local hours = market and market.hours
 	DrawHours(hours)
 	sheet.best:SetText(hours and L.SHEET_BEST:format(hours.from, hours.to, hours.gain, hours.good, hours.days) or "")
@@ -446,7 +447,8 @@ local function Layout(self, width, height)
 		day:SetHeight(dayH)
 		-- The plan's card.
 		card:ClearAllPoints()
-		card:SetPoint("TOPLEFT", day, "BOTTOMLEFT", 0, -GAP)
+		local cardTop = day:IsShown() and y + dayH + GAP or y
+		card:SetPoint("TOPLEFT", self, "TOPLEFT", rx, -cardTop)
 		card:SetWidth(rightW)
 		local cw = rightW - 24
 		card.caps:ClearAllPoints()
@@ -498,7 +500,7 @@ local function Layout(self, width, height)
 		card.merchantLine:SetWidth(cw)
 		if card.merchantLine:IsShown() and card.merchantLine:GetText() ~= "" then cy = cy + U.Measure(card.merchantLine, "GetStringHeight", 12) + 4 end
 		card:SetHeight(cy + 8)
-		return y + dayH + GAP + cy + 8
+		return cardTop + cy + 8
 	end
 	-- (a short window: the chart gives way first, then the word on the merchant leaves)
 	local room = height - m
