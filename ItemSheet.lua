@@ -74,7 +74,8 @@ function ns.SalePlan(link, have)
 		target = price * (100 + hours.gain) / math.max(1, 100 + hours.p[hour + 1])
 		plan.when, plan.hour, plan.better = "wait", hours.from, better
 	else
-		plan.when = moment == "now" and "now" or "any"
+		plan.when = moment == "now" and hours and "now" or "any"
+		plan.untilHour = plan.when == "now" and hours.to or nil
 	end
 	plan.each = ns.Whole(target)
 	-- (under the floor, or the sales book says the merchant: the merchant)

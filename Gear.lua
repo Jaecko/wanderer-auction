@@ -166,6 +166,15 @@ local function Restore()
 end
 ns.GearRestore = Restore -- (tests)
 
+-- The looks a day old let go, every character's: one not played since would keep its own for good (over a megabyte).
+function ns.GearForgetOld()
+	local characters = ns.DB().characters
+	for _, mine in pairs(type(characters) == "table" and characters or {}) do
+		local kept = type(mine) == "table" and mine.gearScan
+		if kept and not (type(kept) == "table" and tonumber(kept.at) and time() - kept.at <= KEPT_FOR) then mine.gearScan = nil end
+	end
+end
+
 -- The pieces of the last look worth weighing (the page never opened since: those kept), and when it was; nil when there is
 -- none of less than a day.
 function ns.GearLastLook()
@@ -315,17 +324,12 @@ local function Weigh(link, id)
 		quality = quality or 1, icon = icon, sell = sell or 0, score = W.UpgradeScore(link) or 0 }
 end
 
-function Judge()
+-- All weighed: the result, kept and shown.
+local function Weighed()
 	judged, unknowns = {}, 0
 	for _, piece in pairs(scan.byLink) do
-		local found, unknown = Weigh(piece.link, piece.id)
-		piece.unknown = unknown
-		if unknown then unknowns = unknowns + 1 end
-		if found then
-			piece.better = true
-			found.buyout, found.offers, found.net = piece.buyout, piece.offers, math.max(0, piece.buyout - found.sell)
-			judged[#judged + 1] = found
-		end
+		if piece.unknown then unknowns = unknowns + 1 end
+		if piece.found then judged[#judged + 1] = piece.found end
 	end
 	if scan.state == "weighing" then
 		scan.weighStart = math.max(scan.weighStart or 0, unknowns)
@@ -334,7 +338,11 @@ function Judge()
 			W.GearSourceChanged("auction")
 		end
 	end
-	if scan.at then Save() end
+	-- (kept as soon as it is read, then once it is done: not at each turn between)
+	if scan.at and (scan.state ~= "weighing" or scan.savedFor ~= scan.at) then
+		scan.savedFor = scan.at
+		Save()
+	end
 	-- What your bags already hold, worth as much (never suggested to buy what you own better).
 	inBags = {}
 	U.EachBagItem(function(_, _, info)
@@ -343,13 +351,67 @@ function Judge()
 	end)
 	if Draw then Draw() end
 end
+
+local function WeighPiece(piece)
+	local found, unknown = Weigh(piece.link, piece.id)
+	piece.unknown, piece.found, piece.weighed = unknown, found, not unknown
+	if found then
+		piece.better = true
+		found.buyout, found.offers, found.net = piece.buyout, piece.offers, math.max(0, piece.buyout - found.sell)
+	end
+end
+
+-- What a piece is weighed against: other gear worn, another level or way of play, and every piece is weighed again.
+local function Against()
+	local parts = { tostring(Clean(Safe(UnitLevel, "player"))), tostring(W.PlayChoice()) }
+	local links = U.WornLinks("player")
+	for slot = 1, 19 do parts[#parts + 1] = tostring(links[slot] or "") end
+	return table.concat(parts, "|")
+end
+
+-- Every piece weighed (while the game still tells them: only those not known yet). A whole auction house is thousands
+-- of pieces: a few each frame, the game never held. Asked again meanwhile: done once more after, never cut short.
+-- after: called once it is done.
+local PER_FRAME = 150
+local weighing -- the weighing under way: { list, at, again, after }
+function Judge(after)
+	if weighing then
+		weighing.again, weighing.after = true, after or weighing.after
+		return
+	end
+	local against = Against()
+	local all = scan.state ~= "weighing" or against ~= scan.against
+	scan.against = against
+	local list = {}
+	for _, piece in pairs(scan.byLink) do if all or not piece.weighed then list[#list + 1] = piece end end
+	local run = { list = list, at = 0, after = after }
+	weighing = run
+	local function Step()
+		local stop = math.min(#list, run.at + PER_FRAME)
+		while run.at < stop do
+			run.at = run.at + 1
+			WeighPiece(list[run.at])
+		end
+		if run.at < #list then return C_Timer.After(0, Step) end
+		weighing = nil
+		Weighed()
+		if run.again then Judge(run.after) elseif run.after then run.after() end
+	end
+	Step()
+end
 ns.GearJudge = function() Judge() return judged end -- (tests)
 
 -- Weighed again every two seconds while the game tells the pieces it did not know (Wanderer asks them), until done.
 function ns.GearWeigh()
 	if scan.state ~= "weighing" then return end
-	Judge()
-	if scan.state == "weighing" then C_Timer.After(WEIGH_STEP, ns.GearWeigh) end
+	Judge(function()
+		if scan.state ~= "weighing" or scan.turn then return end
+		scan.turn = true -- (one turn waiting at a time, however often the page is opened)
+		C_Timer.After(WEIGH_STEP, function()
+			scan.turn = nil
+			ns.GearWeigh()
+		end)
+	end)
 end
 ns.GearJudged = function() return judged end
 
@@ -928,7 +990,7 @@ local function Build(built)
 	end, function() return (W.PlayChoice()) end, function(id)
 		W.PlayChoice(id)
 		-- (Wanderer weighs again a moment later: the sheet follows)
-		C_Timer.After(0.4, Judge)
+		C_Timer.After(0.4, function() Judge() end)
 	end, L.GEAR_FOR_TALENTS, 170, 240, L.GEAR_FOR_DESC)
 	detail.spec:SetPoint("LEFT", forCaps, "RIGHT", 8, 0)
 	local weaponsCaps = Skin.Caps(page, L.GEAR_WEAPONS)
@@ -1192,6 +1254,7 @@ ns.PageHelp("gear", L.HELP_GEAR, L.HELP_GEAR_PAD)
 -- Other gear worn, your level, your bags, what you play, an item the game had not told yet: weighed again (the page not
 -- shown: as it opens).
 ns.AtStart(function()
+	ns.GearForgetOld()
 	local function Again() if scan.at and not Busy() and Visible() then Judge() end end
 	local later = U.Debounce(0.5, Again)
 	for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "BAG_UPDATE_DELAYED" }) do ns.Listen(event, later) end
