@@ -203,15 +203,15 @@ local function Query(text)
 		minLevel = minimum and minimum > 0 and minimum or nil, maxLevel = maximum and maximum > 0 and maximum or nil }
 end
 
--- Your recent searches (the words), the last first, for the whole account: 8 kept, one of them clicked to search
+-- Your recent searches (the words), the last first, this character's own: 8 kept, one of them clicked to search
 -- again, forgotten by a right click.
 local RECENT_KEPT, RECENT_LEAST = 8, 10 -- (cut to this many letters at the shortest)
 local recent = {} -- the buttons
 local TOP, TOP_RECENT = 92, 122 -- where the table starts: under the filters, under your recent searches too
 local function Recent()
-	local db = ns.DB()
-	db.searches = type(db.searches) == "table" and db.searches or {}
-	return db.searches
+	local mine = ns.Mine()
+	mine.searches = type(mine.searches) == "table" and mine.searches or {}
+	return mine.searches
 end
 ns.RecentSearches = Recent -- (tests)
 

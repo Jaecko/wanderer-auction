@@ -60,6 +60,7 @@ local function DB()
 	if db.silverPrices ~= 2 then
 		db.refused, db.strikes, db.silverPrices = nil, nil, 2
 	end
+	db.searches = nil -- (the recent searches were the whole account's: each character has its own, see Buy.lua)
 	-- The old prices let go once a session (the file read at login stays small).
 	local now = time()
 	for id, seen in pairs(db.prices) do
