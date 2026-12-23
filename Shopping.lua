@@ -176,7 +176,6 @@ end
 
 local function Build(page)
 	detail.search = Skin.Button(page, L.SEARCH_ALL, Search, "main", 140)
-	detail.search:SetHeight(32)
 	detail.search:SetPoint("TOPRIGHT")
 	-- (up to the button, in two lines when the room is short)
 	local intro = Skin.Text(page, "GameTooltipText", "soft")

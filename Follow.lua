@@ -511,13 +511,13 @@ local function Build(page)
 		filter = key
 		list.offset = 0
 		Gather()
-	end, 32)
+	end, Skin.BUTTON.small)
 	detail.filters:SetPoint("TOPLEFT")
 	detail.filters:Select("all")
 	-- On the right, quiet: their prices looked up now, and what sold beside it.
 	detail.look = Skin.SmallButton(page, L.FOLLOW_LOOK, LookUp, L.FOLLOW_LOOK_DESC)
 	detail.look:SetPoint("RIGHT", page, "RIGHT", 0, 0)
-	detail.look:SetPoint("TOP", detail.filters, "TOP", 0, -4)
+	detail.look:SetPoint("TOP", detail.filters, "TOP", 0, 0)
 	-- Beside it: the auctions cheaper elsewhere taken back, one by one, in a queue card.
 	detail.takeBackButton = Skin.SmallButton(page, L.TAKE_BACK_COUNT:format(0), function() TakeBack(not takeBack.on) end, L.TAKE_BACK_DESC)
 	detail.takeBackButton:SetPoint("RIGHT", detail.look, "LEFT", -6, 0)
@@ -571,7 +571,7 @@ local function Build(page)
 		list:SetPoint("TOPLEFT", detail.filters, "BOTTOMLEFT", 0, narrow and -26 or -14)
 		-- (the card beside it, or the whole width)
 		list:SetPoint("RIGHT", page, "RIGHT", takeBack.on and -(cardWidth + ns.GAP) or 0, 0)
-		list:Resize(width - (takeBack.on and cardWidth + ns.GAP or 0), height - 46 - (narrow and 12 or 0))
+		list:Resize(width - (takeBack.on and cardWidth + ns.GAP or 0), height - 36 - (narrow and 12 or 0))
 	end
 	BuildTakeBack(page)
 end

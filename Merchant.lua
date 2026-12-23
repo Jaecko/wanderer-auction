@@ -21,11 +21,20 @@ local Cost = U.MerchantCost
 
 -- What merchants sell -----------------------------------------------------------------------------------------
 
+-- What Wanderer knows a merchant sells for gold and another player may buy again: { price, merchants..., few }, else nil.
+function ns.Goods(id)
+	local row = (W.MerchantGoods())[id]
+	if not row or row.bound or row[1] <= 0 then return nil end
+	-- (a standing you do not have: not for you)
+	if row.rep and (select(2, U.Faction(row.rep[1])) or 0) < row.rep[2] then return nil end
+	return row
+end
+
 local CLASS_REAGENT, CLASS_TRADE_GOODS = 5, 7
 
--- (crafting reagents and trade goods, what sells again at the auction house (MerchantGoods.lua) and what your list wants: not a merchant's whole stock)
+-- (crafting reagents and trade goods, what sells again at the auction house (ns.Goods) and what your list wants: not a merchant's whole stock)
 local function Learnable(id)
-	if ns.Shopping()[id] or ns.GOODS and ns.GOODS[id] then return true end
+	if ns.Shopping()[id] or ns.Goods(id) then return true end
 	local reagents = W.Reagents()
 	if type(reagents) == "table" and reagents[id] then return true end
 	local class = select(6, U.ItemInstant(id))

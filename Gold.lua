@@ -3,7 +3,7 @@ local L = ns.L
 
 -- Where the money is today: a few things worth doing with what this character has, each with what it brings and what it risks. What
 -- you own and would sell better here than at a merchant (your bags, what stacks in your bank), what your professions make for less
--- than it sells, what merchants sell for less than the auction house gives (MerchantGoods.lua), and the runs that brought you the
+-- than it sells, what merchants sell for less than the auction house gives (ns.Goods), and the runs that brought you the
 -- most (Wanderer Adventures). Only prices of less than two days, never the price asked alone: the lower of it and of what the item
 -- usually fetches. Gathered a little at a time, never a frame held; drawn by GoldPage.lua.
 
@@ -156,9 +156,11 @@ end
 
 local function FromMerchants()
 	local list, here = {}, U.Stand()
-	for id, row in pairs(ns.GOODS) do
-		local offer = Worth(Left(id, ns.MerchantPrice(id) or row[1]))
-		local seller = offer and U.Nearest(row, 2, ns.SELLERS, here)
+	local goods, places = W.MerchantGoods()
+	for id in pairs(goods) do
+		local row = ns.Goods(id)
+		local offer = row and Worth(Left(id, ns.MerchantPrice(id) or row[1]))
+		local seller = offer and U.Nearest(row, 2, places, here)
 		if seller then
 			Known(id)
 			offer.seller, offer.few = seller, row.few
@@ -189,7 +191,7 @@ end
 
 local found -- kind -> its offers, the best first (nil: its addon is not there); age: the freshest price's
 local run -- the one under way: { found, step, ids, at, seen }
-local changed = U and U.Signal and U.Signal() or { On = function() end, Fire = function() end } -- (an older core has none: Init says to update it)
+local changed = U.Signal()
 Gold.OnChanged = changed.On
 
 local worker = CreateFrame("Frame")
@@ -249,7 +251,7 @@ end
 -- what they take, what you hold. A set of ids.
 function Gold.Wanted()
 	local ids = {}
-	for id in pairs(ns.GOODS) do ids[id] = true end
+	for id in pairs((W.MerchantGoods())) do ids[id] = ns.Goods(id) and true or nil end
 	for _, craft in ipairs(Crafts() or {}) do
 		ids[craft.id] = true
 		for _, reagent in ipairs(craft.reagents) do ids[reagent.id] = true end

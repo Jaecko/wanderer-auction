@@ -30,7 +30,7 @@ ns.DebugStore = Store -- (tests)
 
 -- A value as it can be written: a secret one said so, a string cut, a table copied one level deep (its own
 -- tables named only), a function or a frame by its kind.
-local IsSecret = W and W.Util and W.Util.IsSecret or function() return false end
+local IsSecret = W.Util.IsSecret
 local function Plain(value)
 	if IsSecret(value) then return "<secret>" end
 	local kind = type(value)

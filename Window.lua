@@ -145,6 +145,8 @@ function ns.ShowPage(name)
 	if not pages[name] then name = order[1] end
 	current = name
 	if not window then return end
+	-- (the small title over "Auction house": the page shown)
+	window.kicker:SetText(U.Upper(pages[name].label))
 	for key, page in pairs(pages) do
 		page.frame:SetShown(key == name)
 		if page.helpLink then page.helpLink:SetShown(key == name) end
@@ -286,7 +288,7 @@ function Create()
 	-- (not "WandererAuction": the prices shared with the other addons)
 	-- No sound of its own: it opens and closes with the auction house, whose own window (kept shown, aside)
 	-- already plays the game's auction sounds; its cross plays none either.
-	window = Skin.Window({ name = "WandererAuctionWindow", title = L.AUCTION_HOUSE, titleFont = "GameFontNormalLarge", margin = 10,
+	window = Skin.Window({ name = "WandererAuctionWindow", title = L.AUCTION_HOUSE, titleFont = "GameFontNormalLarge",
 		settings = "ext:auction", point = { "TOPLEFT", UIParent, "TOPLEFT", 24, -110 }, save = "auctionPos", key = "auction", sounds = false,
 		-- (the least grows with the words: 0 at the usual size, 10 at the greatest the player may choose)
 		width = ns.WIDTH, height = ns.HEIGHT, minWidth = MIN_WIDTH + (ns.ChipRowHeight() - 38) * 5, minHeight = MIN_HEIGHT + (ns.ChipRowHeight() - 38) * 4,
@@ -511,7 +513,7 @@ ns.Listen("PLAYER_REGEN_ENABLED", function() ns.Keys(true) end)
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- An older Wanderer: said once, nothing taken.
-	if (W.API or 1) < 43 then return W.Print(L.NEEDS_WANDERER) end -- (43: the shared words, durations, letters)
+	if (W.API or 1) < 44 then return W.Print(L.NEEDS_WANDERER) end -- (43: the shared words, durations, letters)
 	MakeSwap()
 	-- A character let go in Wanderer (its characters window): its shopping list, buying and sales book let go here too.
 	W.OnCharacterForgotten(function(key)

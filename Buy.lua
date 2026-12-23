@@ -27,7 +27,7 @@ local AUCTION_ROWS = 20 -- (the most shown: as many as the height holds)
 local QTY_WIDTH = 64 -- an item's auctions: the count's column, before the buyout's
 local bidShift = 160 -- the bid's column, from the buyout's (wider with the room, see Fit)
 local auctionStep = 30 -- an auction's line and the space under it (taller with the size of the words)
-local RAIL_WIDTH, RAIL_ROW, RAIL_ROWS = 180, 22, 40
+local RAIL_WIDTH, RAIL_ROWS = 180, 40
 local USUAL_GOOD, USUAL_DEAR = 0.9, 1.25 -- a price under 90 % of its usual one: good; over 125 %: dear
 
 local box, list, results = nil, nil, {}
@@ -207,7 +207,7 @@ end
 -- again, forgotten by a right click.
 local RECENT_KEPT, RECENT_LEAST = 8, 10 -- (cut to this many letters at the shortest)
 local recent = {} -- the buttons
-local TOP, TOP_RECENT = 88, 116 -- where the table starts: under the filters, under your recent searches too
+local TOP, TOP_RECENT = 92, 122 -- where the table starts: under the filters, under your recent searches too
 local function Recent()
 	local db = ns.DB()
 	db.searches = type(db.searches) == "table" and db.searches or {}
@@ -505,7 +505,7 @@ function Update()
 	end
 	buttons.buy:SetText(text)
 	buttons.buy:SetEnabled(offer.enough and (not direct or (not offer.poor and not buying and not (run and run.waiting))) and true or false)
-	buttons.shopping:SetText(wanted > 1 and (L.TO_SHOPPING .. " (" .. wanted .. ")") or L.TO_SHOPPING)
+	buttons.shopping:SetText(wanted > 1 and (L.TO_SHOPPING .. " \194\183 " .. wanted) or L.TO_SHOPPING)
 	buttons.shopping:Fit()
 	-- A bid only where one is possible (an auction with a least bid, not yours).
 	local bidding = not commodity and direct and auction ~= nil and (auction.minBid or 0) > 0 and not auction.mine
@@ -944,18 +944,13 @@ local function BuildRail(page)
 	frame:SetPoint("TOPLEFT")
 	frame:SetPoint("BOTTOMLEFT")
 	frame:SetWidth(RAIL_WIDTH)
-	frame:EnableMouseWheel(true)
-	frame:SetScript("OnMouseWheel", function(_, delta)
-		rail.offset = (rail.offset or 0) - delta * 3
-		DrawRail()
-	end)
-	local caps = Skin.Caps(frame, L.CATEGORIES)
+	local caps = Skin.Caps(frame, L.CATEGORIES, "kicker")
 	caps:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -4)
 	rail.frame, rail.rows, rail.count, rail.offset = frame, {}, RAIL_ROWS, 0
 	for index = 1, RAIL_ROWS do
 		local row = CreateFrame("Button", nil, frame)
-		row:SetHeight(RAIL_ROW)
-		row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -22 - (index - 1) * RAIL_ROW)
+		row:SetHeight(Skin.ROW.compact)
+		row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -22 - (index - 1) * Skin.ROW.compact)
 		row:SetPoint("RIGHT", frame, "RIGHT", -Skin.SCROLL_WIDTH, 0)
 		row.ground = row:CreateTexture(nil, "BACKGROUND")
 		row.ground:SetAllPoints()
@@ -992,8 +987,8 @@ local function BuildRail(page)
 	end
 	probe:Hide()
 	rail.least = math.ceil(widest) + 10 + 14 + 4 + Skin.SCROLL_WIDTH
-	rail.bar = Skin.ScrollBar(frame, function(offset)
-		rail.offset = math.floor(offset + 0.5)
+	rail.bar = Skin.RowScroller(frame, function(offset)
+		rail.offset = offset
 		DrawRail()
 	end)
 	rail.bar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -22)
@@ -1002,7 +997,7 @@ local function BuildRail(page)
 	rule:SetPoint("TOPLEFT", frame, "TOPRIGHT", 8, 0)
 	rule:SetPoint("BOTTOM", page, "BOTTOM", 0, 0)
 	function rail.Fit(height)
-		rail.count = math.max(1, math.min(RAIL_ROWS, math.floor((height - 22) / RAIL_ROW)))
+		rail.count = math.max(1, math.min(RAIL_ROWS, math.floor((height - 22) / Skin.ROW.compact)))
 		DrawRail()
 	end
 end
@@ -1035,7 +1030,7 @@ local function BuildFilters(page, anchor)
 				Filters()[self.filter] = not Filters()[self.filter] or nil
 				PaintQuality(self)
 				Browse(box:GetText())
-			end, L.QUALITY_DESC, 24)
+			end, L.QUALITY_DESC)
 			toggle.filter, toggle.quality = value, quality[2]
 			toggle:HookScript("OnLeave", PaintQuality)
 			toggle:SetPoint("LEFT", x, "RIGHT", x == anchor and 16 or 4, 0)
@@ -1117,7 +1112,7 @@ function DrawRecent()
 			end, function(self)
 				local words = U.PadWords(L, "RECENT_SEARCH_DESC")
 				return self.letters and { { self.search, Skin.RGB("gold") }, words } or words
-			end, 20)
+			end)
 			button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 			button.padRight, button.padRightWord = true, L.FORGET
 			recent[index] = button
@@ -1142,7 +1137,6 @@ local function Build(page)
 	detail.page, detail.left = page, left
 	-- The search: words within the category chosen, the button.
 	buttons.search = Skin.Button(page, L.SEARCH_BUTTON, function() Browse(box:GetText()) end, "main", 110)
-	buttons.search:SetHeight(32)
 	buttons.search:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
 	box = Skin.CreateInput(page, "WandererAuctionSearch", 60, {
 		hint = L.SEARCH_ITEM,
@@ -1151,11 +1145,12 @@ local function Build(page)
 			Browse(self:GetText())
 		end,
 	})
-	box:SetHeight(32)
+	box:SetHeight(buttons.search:GetHeight()) -- (level with the button beside it)
 	box:SetPoint("TOPLEFT", page, "TOPLEFT", left, 0)
 	-- Your favorites, quiet, beside the search (the row under it holds the filters, long in some languages).
 	buttons.favorites = Skin.SmallButton(page, L.FAVORITES, function() Favorites() end,
-		function() return U.PadWords(L, "FAVORITES_DESC") end, 32)
+		function() return U.PadWords(L, "FAVORITES_DESC") end)
+	buttons.favorites:SetHeight(buttons.search:GetHeight())
 	buttons.favorites:SetPoint("RIGHT", buttons.search, "LEFT", -8, 0)
 	box:SetPoint("RIGHT", buttons.favorites, "LEFT", -8, 0)
 	-- Under it: the levels, the rarities, usable only.
@@ -1281,7 +1276,7 @@ local function Build(page)
 	aside:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
 	detail.aside = aside
 	aside:SetHeight(104 + (ns.ChipRowHeight() - 38) * 2)
-	local asideCaps = Skin.Caps(aside, L.MARKET)
+	local asideCaps = Skin.Caps(aside, L.MARKET, "kicker")
 	asideCaps:SetPoint("TOPLEFT", aside, "TOPLEFT", 14, -12)
 	detail.usual = Skin.SummaryLine(aside, nil, L.USUAL_PRICE)
 	detail.usual:ClearAllPoints()
@@ -1363,7 +1358,6 @@ local function Build(page)
 	buttons.bidOpen:SetPoint("BOTTOMRIGHT")
 	buttons.bidOpen:Hide()
 	buttons.buy = Skin.Button(main, L.BUY, Buy, "main", 130)
-	buttons.buy:SetHeight(44)
 	buttons.buy:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", 0, 34)
 	buttons.buy:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", 0, 34)
 	-- (refused by the game this session, for the kind of the one chosen: "Buy in the game's window"; tried again, or
@@ -1371,16 +1365,15 @@ local function Build(page)
 	table.insert(ns.buyModeHooks, function() Update() end)
 	-- A bid, unfolded by "Bid..." (only where an auction takes one).
 	detail.bidBox = CreateFrame("Frame", nil, main)
-	detail.bidBox:SetHeight(48)
+	detail.bidBox:SetHeight(50)
 	detail.bidBox:SetPoint("BOTTOMLEFT", buttons.buy, "TOPLEFT", 0, 10)
 	detail.bidBox:SetPoint("BOTTOMRIGHT", buttons.buy, "TOPRIGHT", 0, 10)
 	detail.bidBox:Hide()
 	local bidCaps = Skin.Caps(detail.bidBox, L.YOUR_BID)
 	bidCaps:SetPoint("TOPLEFT")
-	detail.bidMoney = ns.PriceBox(detail.bidBox, { width = 170, height = 28, onChange = function() Update() end, tip = L.PRICE_FIELD_DESC })
+	detail.bidMoney = ns.PriceBox(detail.bidBox, { width = 170, height = Skin.BUTTON.normal, onChange = function() Update() end, tip = L.PRICE_FIELD_DESC })
 	detail.bidMoney:SetPoint("TOPLEFT", bidCaps, "BOTTOMLEFT", 0, -6)
 	buttons.bid = Skin.Button(detail.bidBox, L.BID_BUTTON, Bid, nil, 100)
-	buttons.bid:SetHeight(28)
 	buttons.bid:SetPoint("LEFT", detail.bidMoney, "RIGHT", 10, 0)
 	-- (a controller: nothing typed, the cross steps your bid, never under the least the auction takes)
 	ns.PadSteps(detail.bidMoney, L.YOUR_BID, function() return auction and auction.minBid or 0 end, function() Update() end)
@@ -1388,16 +1381,11 @@ local function Build(page)
 	local item = CreateFrame("Frame", nil, main)
 	item:SetPoint("TOPLEFT", qty, "BOTTOMLEFT", 0, -10)
 	item:SetPoint("BOTTOMRIGHT", buttons.buy, "TOPRIGHT", 0, 10)
-	item:EnableMouseWheel(true)
-	item:SetScript("OnMouseWheel", function(_, delta)
-		auctionOffset = auctionOffset - delta
-		DrawAuctions()
-	end)
 	item:SetScript("OnSizeChanged", function() if chosen then DrawAuctions() end end)
 	detail.item = item
-	local itsAuctions = Skin.Caps(item, L.ITS_AUCTIONS)
+	local itsAuctions = Skin.Caps(item, L.ITS_AUCTIONS, "kicker")
 	itsAuctions:SetPoint("TOPLEFT")
-	detail.itsAuctions, detail.itsPrices = itsAuctions, Skin.Caps(item, L.ITS_PRICES)
+	detail.itsAuctions, detail.itsPrices = itsAuctions, Skin.Caps(item, L.ITS_PRICES, "kicker")
 	detail.itsPrices:SetPoint("TOPLEFT")
 	-- (the columns' titles, one line under it, whatever the size of the words)
 	local headRow = CreateFrame("Frame", nil, item)
@@ -1463,8 +1451,8 @@ local function Build(page)
 		Skin.ItemTooltip(row, function(self) return self.entry and self.entry.link end)
 		detail.auctionRows[index] = row
 	end
-	detail.auctionBar = Skin.ScrollBar(item, function(offset)
-		auctionOffset = math.floor(offset + 0.5)
+	detail.auctionBar = Skin.RowScroller(item, function(offset)
+		auctionOffset = offset
 		DrawAuctions()
 	end)
 	detail.auctionBar:SetPoint("TOPLEFT", detail.auctionRows[1], "TOPRIGHT", 0, 0)

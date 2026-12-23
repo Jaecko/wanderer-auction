@@ -79,7 +79,7 @@ local function Remembered(id) return ns.Market(id) or ns.Price(id) end
 function ns.ReagentsCost(reagents, within)
 	local cost = 0
 	for _, reagent in ipairs(reagents) do
-		local goods = ns.GOODS and ns.GOODS[reagent.id]
+		local goods = ns.Goods(reagent.id)
 		local merchant = ns.MerchantPrice and ns.MerchantPrice(reagent.id) or goods and not goods.few and goods[1] or nil
 		local price = Remembered(reagent.id)
 		if price and within and (select(2, ns.FreshPrice(reagent.id)) or math.huge) > within then price = nil end

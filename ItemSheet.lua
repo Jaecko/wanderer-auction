@@ -67,12 +67,12 @@ function ns.SalePlan(link, have)
 	if plan.have <= 0 then plan.when = "none" return plan end
 	if not price then plan.when = "unknown" return plan end
 	local hour = tonumber(date("%H")) or 0
-	local moment, _, hours = ns.MarketMoment(id, hour)
+	local moment, better, hours = ns.MarketMoment(id, hour)
 	local target = price
 	if moment == "wait" and hours then
 		-- (the price at its best hours: today's, raised as those hours usually raise it)
 		target = price * (100 + hours.gain) / math.max(1, 100 + hours.p[hour + 1])
-		plan.when, plan.hour = "wait", hours.from
+		plan.when, plan.hour, plan.better = "wait", hours.from, better
 	else
 		plan.when = moment == "now" and "now" or "any"
 	end
@@ -300,11 +300,11 @@ local function Build(self)
 	sheet.have, sheet.house, sheet.merchant = Stat(self), Stat(self), Stat(self)
 	sheet.tiles = { Stat(self), Stat(self), Stat(self), Stat(self) }
 	-- (the whole house beside yours: what is listed, its prices, its day, how it sells)
-	sheet.yoursTitle = Skin.Caps(self, L.SHEET_YOURS, "label")
-	sheet.houseTitle = Skin.Caps(self, L.SHEET_HOUSE, "label")
+	sheet.yoursTitle = Skin.Caps(self, L.SHEET_YOURS, "kicker")
+	sheet.houseTitle = Skin.Caps(self, L.SHEET_HOUSE, "kicker")
 	sheet.house4 = { Stat(self), Stat(self), Stat(self), Stat(self) }
 	-- The history.
-	sheet.logTitle = Skin.Caps(self, L.SHEET_LOG_TITLE, "label")
+	sheet.logTitle = Skin.Caps(self, L.SHEET_LOG_TITLE, "kicker")
 	sheet.list = Skin.Table(self, {
 		width = 600, rows = 8, most = 40, icon = false, nameTitle = L.SHEET_COL_WHAT, nameLeast = 150,
 		onDraw = DrawLog,
@@ -318,7 +318,7 @@ local function Build(self)
 	})
 	-- The day.
 	sheet.day = Skin.Panel(self)
-	sheet.dayTitle = Skin.Caps(sheet.day, L.SHEET_DAY_TITLE, "label")
+	sheet.dayTitle = Skin.Caps(sheet.day, L.SHEET_DAY_TITLE, "kicker")
 	sheet.dayTitle:SetPoint("TOPLEFT", sheet.day, "TOPLEFT", 10, -8)
 	local chart = CreateFrame("Frame", nil, sheet.day)
 	chart.bars = {}
@@ -337,7 +337,7 @@ local function Build(self)
 	-- The plan.
 	local card = Skin.Panel(self)
 	card.edges.Color(Skin.RGB("gold", 0.45))
-	card.caps = Skin.Caps(card, L.PLAN_TITLE, "label")
+	card.caps = Skin.Caps(card, L.PLAN_TITLE, "kicker")
 	card.headline = Words(card, "GameFontNormalLarge", "gold")
 	card.fields = {}
 	for index, caps in ipairs({ L.PLAN_PRICE, L.PLAN_LENGTH, L.PLAN_CHANCE, L.PLAN_GAIN }) do
@@ -352,6 +352,7 @@ local function Build(self)
 	end, "main")
 	card.prepare = Skin.Button(card, L.PLAN_PREPARE, function() ns.PrepareSale(window.link) end)
 	Skin.Tooltip(card.prepare, function() return ns.AtAuction() and L.PLAN_PREPARE_DESC or L.PLAN_PREPARE_AWAY end, "ANCHOR_TOP")
+	card.prepareHeight = card.prepare:GetHeight()
 	card.merchantLine = Words(card, "GameTooltipTextSmall", "muted")
 	sheet.plan = card
 	sheet.note = Words(self, "GameTooltipTextSmall", "muted")
@@ -479,6 +480,8 @@ local function Layout(self, width, height)
 		local buttons = card.remind:IsShown() or card.prepare:IsShown()
 		card.remind:ClearAllPoints()
 		card.prepare:ClearAllPoints()
+		-- (beside the main button: as tall as it)
+		card.prepare:SetHeight(card.remind:IsShown() and card.remind:GetHeight() or card.prepareHeight)
 		if card.remind:IsShown() then
 			card.remind:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -cy)
 			card.remind:SetWidth(half)

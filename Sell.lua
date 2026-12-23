@@ -616,7 +616,7 @@ function FitDetail()
 	local caps, chips = High(detail.qtyCaps), detail.durations:GetHeight()
 	local used = 40 + caps + 6 + detail.priceBox:GetHeight() + 6 + High(detail.why) + 4 + High(detail.ahead) + 4 + High(detail.usual)
 		+ 6 + High(detail.verdict) + (detail.market and 6 + High(detail.market) or 0) + caps + 6 + detail.qtyBox:GetHeight()
-	local room = height - 58 - card:GetHeight() - 10 - used
+	local room = height - (Skin.BUTTON.main + 14) - card:GetHeight() - 10 - used
 	local under = caps + 6 + chips
 	local beside, titled = false, true
 	local x = detail.qtyBox:GetWidth() + 8 + detail.max:GetWidth() + 24
@@ -950,7 +950,7 @@ local function Build(page)
 	list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
 	list.empty:SetText(L.EMPTY)
 	-- What is for sale now, on the right.
-	detail.levelsCaps = Skin.Caps(page, L.LEVELS_TITLE)
+	detail.levelsCaps = Skin.Caps(page, L.LEVELS_TITLE, "kicker")
 	detail.levelsCaps:SetPoint("TOPLEFT", page, "TOPRIGHT", -levelsWidth, 0)
 	detail.levelsCaps:Hide()
 	levelsList = Skin.Table(page, {
@@ -990,7 +990,7 @@ local function Build(page)
 		detail.skip:SetWidth(math.max(least, math.min(least + U.Measure(detail.skip.keyLabel, "GetStringWidth", 60) + 16,
 			math.floor((width - listWidth - levelsWidth - 2 * ns.GAP) * 0.45))))
 		ShowKeys()
-		detail.airMost = math.max(0, math.min(14, math.floor((height - 516) / 5)))
+		detail.airMost = math.max(0, math.min(14, math.floor((height - 498) / 5)))
 		FitDetail()
 		list:Resize(listWidth, height - STRIP - 8)
 		levelsList:Resize(levelsWidth, height - STRIP - 22 - 90)
@@ -1100,7 +1100,7 @@ local function Build(page)
 	end
 	qtyCaps:SetPoint("TOPLEFT", detail.market or detail.verdict, "BOTTOMLEFT", 0, -10)
 	detail.qtyBox = Skin.CreateInput(frame, nil, 5)
-	detail.qtyBox:SetSize(70, 32)
+	detail.qtyBox:SetSize(70, Skin.BUTTON.normal)
 	if detail.qtyBox.SetNumeric then detail.qtyBox:SetNumeric(true) end
 	detail.qtyBox:SetPoint("TOPLEFT", qtyCaps, "BOTTOMLEFT", 0, -6)
 	detail.qtyBox:SetScript("OnTextChanged", function(self, typed)
@@ -1138,15 +1138,15 @@ local function Build(page)
 		-- (the last one chosen, kept: the next sale uses it)
 		W.ChangeEverywhere(function() if ns.Settings() then ns.Settings().duration = tostring(value) end end)
 		UpdateSale()
-	end)
+	end, Skin.BUTTON.small)
 	detail.durations:SetPoint("TOPLEFT", durationCaps, "BOTTOMLEFT", 0, -6)
 	detail.priceCaps, detail.qtyCaps, detail.durationCaps = priceCaps, qtyCaps, durationCaps
 	-- The money.
 	local card = Skin.Panel(frame)
 	detail.card = card
 	-- (the money card stands over the buttons, at one place for every item: the hint lines above it come and go)
-	card:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 44 + 14)
-	card:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 44 + 14)
+	card:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, Skin.BUTTON.main + 14)
+	card:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, Skin.BUTTON.main + 14)
 	card:SetHeight(90 + (ns.ChipRowHeight() - 38) * 3) -- (taller with the words)
 	local totalLabel = Skin.Text(card, "GameTooltipText", "soft")
 	totalLabel:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
@@ -1174,11 +1174,10 @@ local function Build(page)
 	detail.bid:SetPoint("BOTTOMRIGHT", detail.deposit, "TOPRIGHT", 0, 6)
 	-- The buttons: post (Space), pass (Shift+Space).
 	detail.skip = Skin.Button(frame, L.SELL_SKIP, function() Move(1) end, nil, 150)
-	detail.skip:SetHeight(44)
 	detail.skip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
 	ns.KeyLabel(detail.skip, L.KEY_SHIFT_SPACE)
 	detail.post = Skin.Button(frame, L.SELL_POST, function() Post() end, "main")
-	detail.post:SetHeight(44)
+	detail.skip:SetHeight(detail.post:GetHeight())
 	detail.post:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
 	detail.post:SetPoint("RIGHT", detail.skip, "LEFT", -10, 0)
 	ns.KeyLabel(detail.post, L.KEY_SPACE, true)
