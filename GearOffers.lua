@@ -21,18 +21,18 @@ local function Offers()
 	if not ns.On() then return nil end
 	local list, pieces, at = {}, ns.GearLastLook()
 	if not pieces then return list, L.NEXT_NEVER end
-	local money, seen = U.Clean(U.Safe(GetMoney)) or 0, U.AgoWords(time() - at)
+	local money, seen = U.Money(), U.AgoWords(time() - at)
 	-- (said of the pieces shown: how many you can pay, the cheapest)
 	local function Say(offers)
 		local least = math.huge
 		for _, offer in ipairs(offers) do least = math.min(least, offer.price) end
 		return U.Plural(#offers, L.NEXT_OUTING_ONE, L.NEXT_OUTING), L.NEXT_CHEAPEST:format(U.Coins(least))
 	end
-	local outing = { key = "auction", name = L.NEXT_FROM, say = Say, open = ns.AtAuction() and function() ns.UseWanderer("gear") end or nil }
+	local outing = { key = "auction", name = L.AUCTION_HOUSE, say = Say, open = ns.AtAuction() and function() ns.UseWanderer("gear") end or nil }
 	for _, piece in ipairs(pieces) do
 		local short = piece.buyout - money
-		local note = short > 0 and L.NEXT_SHORT:format(U.Coins(piece.buyout), U.Coins(short)) or L.NEXT_PRICE:format(U.Coins(piece.buyout), seen)
-		list[#list + 1] = { item = piece.link, from = L.NEXT_FROM, note = note, later = short > 0, price = piece.buyout,
+		local note = short > 0 and L.MONEY_SHORT:format(U.Coins(piece.buyout), U.Coins(short)) or L.NEXT_PRICE:format(U.Coins(piece.buyout), seen)
+		list[#list + 1] = { item = piece.link, from = L.AUCTION_HOUSE, note = note, later = short > 0, price = piece.buyout,
 			outing = short <= 0 and outing or nil, actions = function() return Actions(piece) end }
 	end
 	return list, L.NEXT_LOOK:format(seen)

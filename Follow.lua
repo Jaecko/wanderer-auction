@@ -296,7 +296,7 @@ local function BuildTakeBack(page)
 		UpdateTakeBack()
 	end, L.TAKE_BACK_SKIP_DESC)
 	card.skip:SetPoint("TOPLEFT", card.cancel, "BOTTOMLEFT", 0, -12)
-	card.back = Skin.SmallButton(card, L.TAKE_BACK_CLOSE, function() TakeBack(false) end)
+	card.back = Skin.SmallButton(card, L.CLOSE, function() TakeBack(false) end)
 	card.back:SetPoint("LEFT", card.skip, "RIGHT", 6, 0)
 end
 

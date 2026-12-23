@@ -104,7 +104,7 @@ local function BuyAll()
 		overSaid[who] = true
 		return W.Print(L.AUTOBUY_OVER:format(U.Coins(total), U.Coins(cap)))
 	end
-	if total > (Clean(Safe(GetMoney)) or 0) then return W.Print(L.AUTOBUY_NO_MONEY:format(U.Coins(total))) end
+	if total > U.Money() then return W.Print(L.AUTOBUY_NO_MONEY:format(U.Coins(total))) end
 	local said, goals = {}, {}
 	for id, count in pairs(planned) do goals[id] = U.ItemCount(id) + count end
 	for _, lot in ipairs(lots) do said[#said + 1] = L.POST_WHAT:format(lot.count, (U.ItemLabel(lot.id))) end

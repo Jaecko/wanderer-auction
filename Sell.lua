@@ -382,7 +382,6 @@ end
 -- Set aside for the auction house, but a merchant beats everything for sale: made junk (the option), said once.
 local function MakeJunk(entry)
 	if not (ns.Settings() and ns.Settings().toMerchant and entry.auction) then return end
-	if (tonumber(entry.quality) or POOR) > POOR and not W.JUNK_ASK then return end
 	if not Mark("ToJunk", entry.id) then return end
 	ns.MadeJunk(entry.id, true)
 	entry.auction = false

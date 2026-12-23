@@ -702,7 +702,7 @@ function ns.InitTooltip()
 			end
 		end
 		if not lines[1] then return false end
-		U.TooltipBlock(tooltip, L.TOOLTIP_TITLE)
+		U.TooltipBlock(tooltip, L.AUCTION_HOUSE)
 		for _, line in ipairs(lines) do
 			local r, g, b = Skin.RGB(line[2])
 			tooltip:AddLine(line[1], r, g, b, line[3] and true or nil)

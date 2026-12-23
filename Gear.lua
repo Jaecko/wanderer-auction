@@ -380,7 +380,7 @@ end
 local overrides = {} -- place key -> a link chosen among its other choices
 local function Picks()
 	local prefs = Prefs()
-	local money = Clean(Safe(GetMoney)) or 0
+	local money = U.Money()
 	local most = math.huge
 	if prefs.afford then most = money end
 	if prefs.cap > 0 then most = math.min(most, prefs.cap) end
@@ -835,7 +835,7 @@ function Draw()
 		if entry.pick then count, sum = count + 1, sum + entry.pick.buyout end
 	end
 	detail.total:SetText(count > 0 and L.GEAR_TOTAL:format(count, U.Coins(sum)) or "")
-	detail.total:SetTextColor(Skin.RGB(sum > (Clean(Safe(GetMoney)) or 0) and "bad" or "text"))
+	detail.total:SetTextColor(Skin.RGB(sum > U.Money() and "bad" or "text"))
 	detail.scan:SetEnabled(not Busy() and ns.AtAuction())
 	if detail.spec then detail.spec:Refresh() end
 	if detail.weapons then detail.weapons:Refresh() end
@@ -1042,7 +1042,7 @@ local function Build(built)
 	detail.gain = Line(detail.icon, L.GEAR_GAIN_LINE, true, 12 + (nameHeight - 40) / 2)
 	detail.worn = Line(detail.gain, L.GEAR_WORN)
 	detail.level = Line(detail.worn, L.GEAR_LEVEL)
-	detail.price = Line(detail.level, L.GEAR_PRICE)
+	detail.price = Line(detail.level, L.COL_PRICE)
 	detail.back = Line(detail.price, L.GEAR_BACK)
 	detail.net = Line(detail.back, L.GEAR_NET_LINE)
 	detail.othersCaps = Skin.Caps(inner, L.GEAR_OTHERS)
@@ -1223,7 +1223,7 @@ function ns.GearReport()
 	W.Print(("gear: state %s, read %d/%d, waiting %d, kept %d, better %d, unknown %d, judged %d, shown %d"):format(tostring(scan.state),
 		scan.read or 0, scan.total or 0, #scan.pending, kept, better, unknown, #judged, shown))
 	W.Print(("gear: afford %s, cap %d, weapons %s, money %d, choice %s"):format(tostring(prefs.afford), prefs.cap,
-		prefs.weapons, Clean(Safe(GetMoney)) or 0, tostring(W.PlayChoice())))
+		prefs.weapons, U.Money(), tostring(W.PlayChoice())))
 	local saved = ns.Mine().gearScan
 	W.Print(("gear: asked %s ago, answers %d, saved %s"):format(scan.askedAt and (time() - scan.askedAt) .. " s" or "never",
 		scan.answers or 0, type(saved) == "table" and type(saved.list) == "table" and (#saved.list .. " pieces") or "none"))

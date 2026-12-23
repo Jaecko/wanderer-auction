@@ -95,9 +95,9 @@ end
 
 -- Pieces --------------------------------------------------------------------------------------------------------------
 
-local function Words(parent, template, role, justify)
+local function Words(parent, template, role)
 	local text = Skin.Text(parent, template or "GameTooltipText", role or "text")
-	text:SetJustifyH(justify or "LEFT")
+	text:SetJustifyH("LEFT")
 	return text
 end
 
@@ -192,16 +192,16 @@ function Fill(self)
 	if plan.price then
 		local line = ns.Age(plan.age)
 		if plan.sold then line = line .. U.SEPARATOR .. L.TOOLTIP_SOLD:format(U.Thousands(plan.sold)) end
-		sheet.house:Set(L.TOOLTIP_TITLE, U.Coins(plan.price), line, "blue")
+		sheet.house:Set(L.AUCTION_HOUSE, U.Coins(plan.price), line, "blue")
 	else
-		sheet.house:Set(L.TOOLTIP_TITLE, L.SHEET_NO_PRICE, "", "muted")
+		sheet.house:Set(L.AUCTION_HOUSE, L.SHEET_NO_PRICE, "", "muted")
 	end
 	sheet.merchant:Set(L.SHEET_MERCHANT_PRICE, plan.vendor > 0 and U.Coins(plan.vendor) or L.SHEET_NO_MERCHANT, L.SHEET_EACH)
 	-- What it did for you.
 	local item = ns.History(link) or {}
 	local sold, back, earned, lost = item.sold or 0, item.back or 0, item.earned or 0, item.lost or 0
 	local tried = sold + back
-	sheet.tiles[1]:Set(L.SHEET_SOLD_TILE, L.SHEET_OF:format(sold, tried), tried > 0 and L.SHEET_RATE:format(math.floor(sold / tried * 100 + 0.5)) or "")
+	sheet.tiles[1]:Set(L.SHEET_SOLD_TILE, L.COUNT_OF:format(sold, tried), tried > 0 and L.SHEET_RATE:format(math.floor(sold / tried * 100 + 0.5)) or "")
 	sheet.tiles[2]:Set(L.SHEET_EARNED, U.Coins(earned), L.SHEET_EARNED_LINE, earned > 0 and "good" or "text")
 	sheet.tiles[3]:Set(L.SHEET_LOST, U.Coins(lost), L.SHEET_LOST_LINE:format(back), lost > 0 and "bad" or "text")
 	local better = earned - sold * plan.vendor - lost

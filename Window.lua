@@ -185,7 +185,7 @@ local function MakeSwap()
 		frame = function() return _G.AuctionHouseFrame end,
 		wanted = function() return atAuction and (forced or ns.Replace()) end,
 		choose = function(on) Choose(on) end,
-		link = L.TITLE,
+		link = L.AUCTION_HOUSE,
 		point = { "TOPLEFT", "TOPRIGHT", 6, -4 },
 		onGame = function()
 			forced = false
@@ -221,14 +221,14 @@ local function Build(self)
 	local game = Skin.SwapButton(self, swap, L.GAME_WINDOW_DESC)
 	-- (the game look: the heading in the game's bar; the button level with the cog, left of the page's "?" (18)
 	-- by it; the tabs under that line, all higher by the title's room)
-	local gameLook = Skin.GameWindows and Skin.GameWindows()
+	local gameLook = Skin.GameWindows()
 	local cog = gameLook and self.cog
 	if cog then game:SetPoint("RIGHT", cog, "LEFT", -(2 + 18 + 6), 0)
 	else game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(margin + 54), -margin + 2) end
 	money = Skin.Text(self, "GameTooltipText", "text")
 	money:SetPoint("RIGHT", game, "LEFT", -18, -7)
 	-- ("You have", small, over it, as in the mailbox's window)
-	Skin.Caps(self, L.HEAD_YOU_HAVE):SetPoint("BOTTOMRIGHT", money, "TOPRIGHT", 0, 3)
+	Skin.Caps(self, L.YOU_HAVE):SetPoint("BOTTOMRIGHT", money, "TOPRIGHT", 0, 3)
 	-- (where the money is today: its own window, open anywhere)
 	self.gold = Skin.SmallButton(self, L.GOLD_BUTTON, function() ns.ToggleGold() end, L.GOLD_BUTTON_DESC)
 	self.gold:SetPoint("RIGHT", money, "LEFT", -34, 6)
@@ -286,7 +286,7 @@ function Create()
 	-- (not "WandererAuction": the prices shared with the other addons)
 	-- No sound of its own: it opens and closes with the auction house, whose own window (kept shown, aside)
 	-- already plays the game's auction sounds; its cross plays none either.
-	window = Skin.Window({ name = "WandererAuctionWindow", title = L.WINDOW_TITLE, titleFont = "GameFontNormalLarge", margin = 10,
+	window = Skin.Window({ name = "WandererAuctionWindow", title = L.AUCTION_HOUSE, titleFont = "GameFontNormalLarge", margin = 10,
 		settings = "ext:auction", point = { "TOPLEFT", UIParent, "TOPLEFT", 24, -110 }, save = "auctionPos", key = "auction", sounds = false,
 		-- (the least grows with the words: 0 at the usual size, 10 at the greatest the player may choose)
 		width = ns.WIDTH, height = ns.HEIGHT, minWidth = MIN_WIDTH + (ns.ChipRowHeight() - 38) * 5, minHeight = MIN_HEIGHT + (ns.ChipRowHeight() - 38) * 4,
@@ -346,7 +346,7 @@ function ns.KeyLabel(button, word, main)
 		Place(0, 0)
 		if caption.SetJustifyH then caption:SetJustifyH("LEFT") end
 		-- (Wanderer's button presses its words to the middle: pressed here where they stand; the game's moves them itself)
-		if not (Skin.GameWindows and Skin.GameWindows()) then
+		if not (Skin.GameWindows()) then
 			button:SetScript("OnMouseDown", function(self)
 				if not self:IsEnabled() then return end
 				Place(1, -1)
@@ -400,7 +400,7 @@ end
 
 -- Your money, at the top.
 function ns.ShowMoney()
-	if money then money:SetText(U.Coins(U.Clean(U.Safe(GetMoney)) or 0)) end
+	if money then money:SetText(U.Coins(U.Money())) end
 end
 
 function ns.Open(page)
@@ -511,7 +511,7 @@ ns.Listen("PLAYER_REGEN_ENABLED", function() ns.Keys(true) end)
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- An older Wanderer: said once, nothing taken.
-	if (W.API or 1) < 41 then return W.Print(L.NEEDS_WANDERER) end -- (41: the window of things to do, the reminders)
+	if (W.API or 1) < 43 then return W.Print(L.NEEDS_WANDERER) end -- (43: the shared words, durations, letters)
 	MakeSwap()
 	-- A character let go in Wanderer (its characters window): its shopping list, buying and sales book let go here too.
 	W.OnCharacterForgotten(function(key)
@@ -572,7 +572,7 @@ function ns.Init()
 			o.Under(o.Checkbox("auction", "tooltip", L.TOOLTIP, L.TOOLTIP_DESC), enabled, on)
 
 			-- Where the money is today: its window (also /wauction gold, a key of yours).
-			o.Under(o.Button(L.GOLD_TITLE, L.GOLD_OPEN, L.GOLD_BUTTON_DESC, function() ns.OpenGold() end), enabled, on)
+			o.Under(o.Button(L.GOLD_TITLE, L.OPEN, L.GOLD_BUTTON_DESC, function() ns.OpenGold() end), enabled, on)
 
 			-- The shopping list: its window, and what is done for it at merchants and bankers (this character).
 			o.Header(L.SHOPPING)

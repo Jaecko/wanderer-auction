@@ -9,6 +9,7 @@ local L = ns.L
 -- itself off after two hours, or at the next login when forgotten (its lines kept a week after it ends).
 
 local W = Wanderer
+local U = W and W.Util
 
 local MAX_ENTRIES = 3000
 local MAX_TEXT = 400
@@ -148,9 +149,7 @@ listener:SetScript("OnEvent", function(_, event, ...)
 	ns.Debug("event " .. event, ...)
 end)
 function Listen(on)
-	for _, event in ipairs(EVENTS) do
-		pcall(on and listener.RegisterEvent or listener.UnregisterEvent, listener, event)
-	end
+	U.Hear(listener, EVENTS, on and true or false)
 end
 
 -- The game and the addons, as they are.

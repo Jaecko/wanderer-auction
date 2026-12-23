@@ -88,8 +88,8 @@ local function Actions(offer)
 		list[2] = { text = L.NEXT_LIST, tip = L.NEXT_LIST_DESC, run = function() W.Print(L.CRAFT_SHOP_DONE:format(offer.craft.shop())) end }
 	end
 	if seller then
-		list[1] = { text = L.GOLD_GO, tip = L.GOLD_GO_DESC, run = function()
-			if not U.Go(seller[1], seller[2], seller[3], (U.ItemInfo(offer.id))) then W.Print(L.GOLD_NO_WAY) end
+		list[1] = { text = L.GO_THERE, tip = L.MERCHANT_GO_DESC, run = function()
+			if not U.Go(seller[1], seller[2], seller[3], (U.ItemInfo(offer.id))) then W.Print(L.NO_WAY_THERE) end
 		end }
 	end
 	-- (few of them: what this merchant still has, and when he has more, are on that page)

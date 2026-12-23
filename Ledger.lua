@@ -463,9 +463,6 @@ end
 
 -- The mail --------------------------------------------------------------------------------------------------------
 
-local function Pattern(name)
-	return U.FormatPattern(_G[name])
-end
 
 local function Attached(index, slot)
 	local _, id, _, quantity = Safe(rawget(_G, "GetInboxItem"), index, slot)
@@ -487,23 +484,17 @@ local function ReadMail(index)
 		return "sold", id, math.max(1, tonumber(Clean(count)) or 1), earned, earned + (tonumber(Clean(deposit)) or 0)
 	end
 	if invoice then return nil end
-	local _, _, _, subject = Safe(GetInboxHeaderInfo, index)
-	subject = Clean(subject)
-	if type(subject) ~= "string" then return nil end
-	for _, global in ipairs({ "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT" }) do
-		local pattern = Pattern(global)
-		if pattern and subject:match(pattern) then
-			-- (every attachment of it counted, the first one found giving the item)
-			local key, total = nil, 0
-			for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
-				local id, quantity = Attached(index, slot)
-				key = key or id
-				if id and id == key then total = total + math.max(1, tonumber(Clean(quantity)) or 1) end
-			end
-			if not key then return nil end
-			return "back", key, total, global == "AUCTION_REMOVED_MAIL_SUBJECT"
-		end
+	local kind, canceled = U.AuctionLetter(index)
+	if kind ~= "back" then return nil end
+	-- (every attachment of it counted, the first one found giving the item)
+	local key, total = nil, 0
+	for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+		local id, quantity = Attached(index, slot)
+		key = key or id
+		if id and id == key then total = total + math.max(1, tonumber(Clean(quantity)) or 1) end
 	end
+	if not key then return nil end
+	return "back", key, total, canceled == true
 end
 
 -- The inbox read: each letter counted once, however often it is shown. Twins (the same item, count and end)

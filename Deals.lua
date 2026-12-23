@@ -331,7 +331,7 @@ local function Buy()
 	local name = entry.link or entry.name
 	-- (the game refused a purchase from here before: the item given as a link, bought in the game's window)
 	if not ns.BuyDirect(entry.commodity) then return ns.BuyInGame(id, entry.link, entry.name) end
-	local money = Clean(Safe(GetMoney)) or 0
+	local money = U.Money()
 	if entry.commodity then
 		if deal.cost > money then return W.Print(L.DEAL_NO_MONEY:format(U.Coins(deal.cost))) end
 		local purchase = { id = id, count = deal.count, cost = deal.cost, vendor = deal.vendor, name = name }
@@ -506,8 +506,8 @@ local function Build(page)
 		-- (the merchant's price leaves first when the room is short, then the count; the cost takes the room spare)
 		columns = {
 			{ key = "count", title = L.DEAL_COL_COUNT, width = 80, drop = 1 },
-			{ key = "cost", title = L.DEAL_COL_COST, width = 100, grow = 1 },
-			{ key = "merchant", title = L.COL_MERCHANT, width = 80, drop = 2, grow = 1 },
+			{ key = "cost", title = L.COL_COST, width = 100, grow = 1 },
+			{ key = "merchant", title = L.MERCHANT, width = 80, drop = 2, grow = 1 },
 		},
 	}
 	list = Skin.Table(page, spec)

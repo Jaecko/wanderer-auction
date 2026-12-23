@@ -132,7 +132,7 @@ local function Build(self)
 	local margin = self.margin
 	local intro = Skin.Text(self, "GameTooltipTextSmall", "muted")
 	-- (the game look: the title in the game's bar, the intro in its place, left of the cog)
-	local gameLook = Skin.GameWindows and Skin.GameWindows()
+	local gameLook = Skin.GameWindows()
 	if gameLook then
 		intro:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -8)
 	else
@@ -205,7 +205,7 @@ end
 local function Layout(self, width, height)
 	local margin = self.margin
 	local wide = width - margin * 2
-	self.intro:SetWidth(wide - (Skin.GameWindows and Skin.GameWindows() and 20 or 0))
+	self.intro:SetWidth(wide - (Skin.GameWindows() and 20 or 0))
 	self.provNote:SetWidth(wide)
 	local top = self:GetTop() and self.intro:GetBottom() and (self:GetTop() - self.intro:GetBottom() + 10) or (margin + 74)
 	-- (the usual rebuys' note gives way when it would leave less than three lines, the titles' 18 aside)

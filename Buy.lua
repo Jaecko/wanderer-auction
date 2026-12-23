@@ -326,7 +326,7 @@ local function ReadResults()
 	end
 	for each, price in pairs(cheapest) do ns.Remember(each, price) end
 	detail.loading:Stop()
-	list.empty:SetText(L.SEARCH_NONE)
+	list.empty:SetText(L.NOTHING_FOUND)
 	list.empty:SetShown(not results[1])
 	DrawResults()
 end
@@ -487,7 +487,7 @@ function Update()
 			or offer.count > 1 and L.AVERAGE_EACH:format(U.Coins(math.floor(offer.total / offer.count))) or "")
 	else
 		detail.total:SetTextColor(Skin.RGB("bad"))
-		detail.total:SetText(available > 0 and L.NOT_ENOUGH or L.SEARCH_NONE)
+		detail.total:SetText(available > 0 and L.NOT_ENOUGH or L.NOTHING_FOUND)
 		detail.average:SetText("")
 	end
 	-- The button says what it costs: nothing is bought but by it.
@@ -1119,7 +1119,7 @@ function DrawRecent()
 				return self.letters and { { self.search, Skin.RGB("gold") }, words } or words
 			end, 20)
 			button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-			button.padRight, button.padRightWord = true, L.PAD_FORGET
+			button.padRight, button.padRightWord = true, L.FORGET
 			recent[index] = button
 		end
 		if button then button.search = text end
@@ -1145,7 +1145,7 @@ local function Build(page)
 	buttons.search:SetHeight(32)
 	buttons.search:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
 	box = Skin.CreateInput(page, "WandererAuctionSearch", 60, {
-		hint = L.SEARCH_HINT,
+		hint = L.SEARCH_ITEM,
 		onEnter = function(self)
 			self:ClearFocus()
 			Browse(self:GetText())
@@ -1161,7 +1161,7 @@ local function Build(page)
 	-- Under it: the levels, the rarities, usable only.
 	local levels = Skin.Text(page, "GameTooltipTextSmall", "muted")
 	levels:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -16)
-	levels:SetText(L.LEVELS)
+	levels:SetText(L.COL_LEVEL)
 	detail.levelsLabel = levels
 	detail.minLevel = W.Skin.CreateInput(page, nil, 3)
 	detail.minLevel:SetSize(40, 24)
@@ -1187,7 +1187,7 @@ local function Build(page)
 	local spec = {
 		nameTitle = L.COL_ITEM, nameLeast = 200, rowHeight = ns.ChipRowHeight(),
 		width = 794, rows = 12, most = 60, onClick = Choose, onDraw = DrawResults, nameSort = "name",
-		padRight = true, padRightWord = L.PAD_CARD, -- (its right click: the item's card)
+		padRight = true, padRightWord = L.ITS_CARD, -- (its right click: the item's card)
 		onSort = function(sort)
 			Saved().sort = sort
 			-- (what is shown, sorted: the last search sent again, whatever was typed since; else the title alone)
@@ -1199,7 +1199,7 @@ local function Build(page)
 			{ key = "total", title = L.COL_AVAILABLE, width = 64 },
 			{ key = "price", title = L.COL_PRICE, width = 110, sort = "price", grow = 1 },
 			{ key = "usual", title = L.COL_USUAL, width = 110, drop = 2, grow = 1 },
-			{ key = "merchant", title = L.COL_MERCHANT, width = 96, drop = 3, grow = 1 },
+			{ key = "merchant", title = L.MERCHANT, width = 96, drop = 3, grow = 1 },
 		},
 	}
 	list = Skin.Table(page, spec)
@@ -1471,7 +1471,7 @@ local function Build(page)
 	detail.auctionBar:SetHeight(AUCTION_ROWS * auctionStep - 2)
 	detail.noAuction = Skin.Text(item, "GameTooltipTextSmall", "muted")
 	detail.noAuction:SetPoint("TOPLEFT", itsAuctions, "BOTTOMLEFT", 0, -30)
-	detail.noAuction:SetText(L.SEARCH_NONE)
+	detail.noAuction:SetText(L.NOTHING_FOUND)
 	DrawRail()
 	DrawRecent()
 end
@@ -1644,7 +1644,7 @@ ns.Listen("AUCTION_HOUSE_BROWSE_FAILURE", function()
 	end
 	again = nil
 	detail.loading:Stop()
-	list.empty:SetText(L.SEARCH_NONE)
+	list.empty:SetText(L.NOTHING_FOUND)
 	list.empty:Show()
 end)
 local describeSoon = U.Debounce(0.2, function()
