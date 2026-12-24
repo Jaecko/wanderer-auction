@@ -1,7 +1,7 @@
 # Wanderer Auction
 
 The auction house in one quiet Wanderer window, made for World of Warcraft Forever.
-An extension of [Wanderer](https://github.com/Jaecko/wanderer): it needs Wanderer 1.4.253 or later.
+A module of [Wanderer](https://github.com/Jaecko/wanderer): it comes with it, in the same download and with the same version.
 
 - Sell, Buy, My auctions and Shopping in one window that replaces the game's (one click brings the game's back).
 - Selling made plain: choose an item (a click, a right click in your bags, or drop it on the window), see what is for sale now, one line per price, and post it with one button or Space. Shift+Space passes to the next one.
@@ -15,4 +15,4 @@ An extension of [Wanderer](https://github.com/Jaecko/wanderer): it needs Wandere
 
 Merchants' goods from [Efficient Games](https://efficient.games) (CC BY 4.0): see CREDITS.md.
 
-Download: [CurseForge](https://www.curseforge.com/wow/addons/wanderer-auction). More on [wanderer-addon.com](https://wanderer-addon.com).
+Comes with [Wanderer](https://www.curseforge.com/wow/addons/wanderer), in the same download. More on [wanderer-addon.com](https://wanderer-addon.com).
